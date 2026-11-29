@@ -27,6 +27,8 @@ ppigfinder is a desktop application for exploring bacterial genomes and prioriti
 
 Genome analysis and input preparation run locally. Structural inference needs a configured prediction engine and its data.
 
+**AlphaFold 3 is an optional external dependency.** Users or HPC administrators are responsible for installing and configuring AlphaFold 3, obtaining model parameters, preparing reference databases and providing compatible computational resources. ppigfinder does not install or distribute these components. See the [AlphaFold 3 setup guide](docs/user_manual/af3_local_installation.md).
+
 ## Interface gallery
 
 Screenshots from the v2.2 user guide. See the [interface tour](docs/user_manual/interface_tour.md) for the current layout.

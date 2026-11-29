@@ -46,8 +46,8 @@ class AF3RunnerDialog(QDialog):
         layout.addWidget(warning)
         form = QFormLayout()
         self.mode = QComboBox()
-        self.mode.addItems(["wrapper", "official", "docker"])
-        self.mode.setCurrentText(os.getenv("PPIGFINDER_AF3_MODE", "wrapper"))
+        self.mode.addItems(["official", "docker", "wrapper"])
+        self.mode.setCurrentText(os.getenv("PPIGFINDER_AF3_MODE", "official"))
         form.addRow("Execution mode", self.mode)
 
         def field(label, env_name, default=""):
@@ -68,7 +68,7 @@ class AF3RunnerDialog(QDialog):
         self.script = field("Official run_alphafold.py", "PPIGFINDER_AF3_SCRIPT")
         self.python = field("AF3 Python (official mode)", "PPIGFINDER_AF3_PYTHON")
         self.image = field("Docker image", "PPIGFINDER_AF3_IMAGE", "alphafold3")
-        self.wrapper = field("AF3 wrapper executable", "PPIGFINDER_AF3_WRAPPER", "af3")
+        self.wrapper = field("AF3 wrapper executable", "PPIGFINDER_AF3_WRAPPER", "")
         layout.addLayout(form)
 
         row = QHBoxLayout()

@@ -8218,72 +8218,143 @@ class ppigFinderApp(QMainWindow):
         return compact.get(key, label)
 
     def _build_top_right_panel_buttons(self):
-        """Expose right-panel views as visible buttons on the top menu bar.
+        """Group scientific views without removing existing actions."""
 
-        These actions sit immediately after Window and switch the same
-        views previously reachable through the Right panel dropdown. The
-        legacy rolling Panels menu is removed to keep the top bar clean.
-        """
         if not hasattr(self, "_tabs"):
             return
 
         mb = self.menuBar()
 
-        # Remove a previous build before recreating the list, keeping the
-        # method idempotent when tabs are added/removed or the active tab
-        # changes.
-        for act in getattr(self, "_top_right_panel_actions", []):
-            try:
-                mb.removeAction(act)
-                act.deleteLater()
-            except Exception:
-                pass
+        # Remove only dynamically generated navigation actions.
+        for owner, action in getattr(
+            self, "_top_right_panel_owners", []
+        ):
+            owner.removeAction(action)
+            action.deleteLater()
+
+        self._top_right_panel_owners = []
         self._top_right_panel_actions = []
 
         self._remove_panels_menu_action()
 
-        # Reorganize the top bar: insert the view buttons immediately after
-        # Window, before the remaining menus/actions. Compact labels keep the
-        # toolbar readable after removing the rolling Panels dropdown.
-        menu_actions = list(mb.actions())
-        insert_before = None
-        for pos, act in enumerate(menu_actions):
-            txt = (act.text() or "").replace('&', '').strip().lower()
-            if txt == 'window' and pos + 1 < len(menu_actions):
-                insert_before = menu_actions[pos + 1]
+        def normalize(value):
+            return "".join(
+                c for c in value.lower()
+                if c.isalnum()
+            )
+
+        groups = {
+            "blastquery": ("Sequence", "BLAST query"),
+            "blastq": ("Sequence", "BLAST query"),
+            "blastresults": ("Sequence", "BLAST results"),
+            "blastr": ("Sequence", "BLAST results"),
+            "dna": ("Sequence", "DNA"),
+            "protein": ("Sequence", "Protein"),
+            "prot": ("Sequence", "Protein"),
+
+            "domains": ("Annotation", "Domains"),
+            "dom": ("Annotation", "Domains"),
+            "neighborhood": ("Annotation", "Neighborhood"),
+            "neighbor": ("Annotation", "Neighborhood"),
+            "hmm": ("Annotation", "HMM"),
+
+            "alphafold": ("AlphaFold", "Job builder"),
+            "af": ("AlphaFold", "Job builder"),
+            "submitaf3": ("AlphaFold", "Submit AF3"),
+            "submitaf3viaserver": ("AlphaFold", "Submit AF3"),
+            "af3server": ("AlphaFold", "Submit AF3"),
+            "interactionresults": ("AlphaFold", "AF3 results"),
+            "results": ("AlphaFold", "AF3 results"),
+            "af3tableresults": ("AlphaFold", "AF3 results"),
+            "af3results": ("AlphaFold", "AF3 results"),
+            "afresults": ("AlphaFold", "AF3 results"),
+            "alphafoldresults": ("AlphaFold", "AF3 results"),
+
+            "genomicppimap": ("PPI", "PPI map"),
+            "genomicppimapa": ("PPI", "PPI map"),
+            "ppimap": ("PPI", "PPI map"),
+            "ppianalysis": ("PPI", "PPI analysis"),
+        }
+
+        actions = list(mb.actions())
+
+        anchor = None
+
+        for pos, action in enumerate(actions):
+            if normalize(action.text()) == "window":
+                if pos + 1 < len(actions):
+                    anchor = actions[pos + 1]
                 break
 
-        cur = self._tabs.currentIndex()
-        for i in self._core_right_panel_indices_for_top_buttons():
-            full_label = self._right_view_label(i)
-            label = self._compact_right_panel_label(full_label)
-            act = QAction(label, self)
-            act.setCheckable(True)
-            act.setChecked(i == cur)
-            act.setData(i)
-            tip = self._panel_tooltip_for(full_label)
-            act.setToolTip(tip)
-            try:
-                act.setStatusTip(tip)
-                act.setWhatsThis(tip)
-            except Exception:
-                pass
-            act.triggered.connect(
-                lambda _checked=False, idx=i: self._switch_right_view_by_index(idx))
+        def get_menu(title):
 
-            if insert_before is not None:
-                mb.insertAction(insert_before, act)
+            for action in mb.actions():
+
+                if (
+                    normalize(action.text()) == normalize(title)
+                    and action.menu() is not None
+                ):
+                    return action.menu()
+
+            menu = QMenu(title, mb)
+            menu.setToolTipsVisible(True)
+
+            if anchor is not None:
+                mb.insertMenu(anchor, menu)
             else:
-                mb.addAction(act)
-            self._top_right_panel_actions.append(act)
+                mb.addMenu(menu)
 
-        # Final cleanup pass in case a legacy Panels QAction was between
-        # Window and the newly inserted view actions.
-        self._remove_panels_menu_action()
-        try:
-            self._apply_top_menu_tooltips()
-        except Exception:
-            pass
+            return menu
+
+        current = self._tabs.currentIndex()
+
+        for index in self._core_right_panel_indices_for_top_buttons():
+
+            full_label = self._right_view_label(index)
+            key = normalize(full_label)
+
+            if key == "genome":
+                owner = mb
+                label = "Genome"
+
+            else:
+                group, label = groups.get(
+                    key,
+                    ("Views", full_label)
+                )
+
+                owner = get_menu(group)
+
+            action = QAction(label, self)
+
+            action.setCheckable(True)
+            action.setChecked(index == current)
+            action.setData(index)
+
+            tooltip = self._panel_tooltip_for(full_label)
+
+            action.setToolTip(tooltip)
+            action.setStatusTip(tooltip)
+            action.setWhatsThis(tooltip)
+
+            action.triggered.connect(
+                lambda checked=False, idx=index:
+                    self._switch_right_view_by_index(idx)
+            )
+
+            if owner is mb and anchor is not None:
+                owner.insertAction(anchor, action)
+
+            else:
+                owner.addAction(action)
+
+            self._top_right_panel_actions.append(action)
+            self._top_right_panel_owners.append(
+                (owner, action)
+            )
+
+        self._apply_top_menu_tooltips()
+
 
     def _refresh_top_right_panel_button_state(self):
         """Update the checked state of the visible top panel buttons."""
@@ -8314,7 +8385,7 @@ class ppigFinderApp(QMainWindow):
             "neighborhood":       "Neighborhood — flanking ORFs around the currently selected ORF, with their domain annotations and strand orientation. Used for genomic-context analyses.",
             "hmm":                "HMM profile manager — load, search and visualise Pfam-A or custom HMM libraries against every predicted ORF.",
             "alphafold":          "AlphaFold job builder — organise selected ORFs into AlphaFold 3 batch jobs across seven interaction modes (Pairs, All-vs-All, Genomic Interactome, HMM Hits vs Each Other, Neighbours Interactome, etc.). Supports protein, RNA and DNA chains.",
-            "submit af3":         "Submit AF3 — send the generated batch JSON to a remote HPC cluster (SLURM / PBS / LSF) or to the AlphaFold Server.",
+            "submit af3":         "Submit AF3 — prepare native AF3 inputs and submit through Slurm.",
             "interaction results":"AF3 table results — per-pair AlphaFold 3 prediction summary with PAE_min, hotspot metrics, contact maps and connected-component motif detection.",
             "results":            "AF3 table results — per-pair AlphaFold 3 prediction summary with PAE_min, hotspot metrics, contact maps and connected-component motif detection.",
             "genomic ppi map":    "Genomic PPI Map — genome-wide arc view of every predicted interaction. Configurable HIGH/MED/ipTM thresholds, bidirectional arcs and label-control on the toolbar.",
@@ -8418,6 +8489,21 @@ class ppigFinderApp(QMainWindow):
 
     def closeEvent(self, event):
         """Persist user's window size/position for next session."""
+
+        widget = getattr(self, "_af3_slurm_widget", None)
+
+        if widget is not None:
+            if widget.busy:
+                QMessageBox.warning(
+                    self,
+                    "AF3 operation in progress",
+                    "Wait for the active SSH or export operation to finish.",
+                )
+                event.ignore()
+                return
+
+            widget.disconnect_remote()
+
         try:
             if hasattr(self, 'win_mgr'):
                 self.win_mgr.save_geometry()
@@ -9689,14 +9775,25 @@ class ppigFinderApp(QMainWindow):
         sel_layout.setContentsMargins(4, 4, 4, 2)
         sel_layout.setSpacing(2)
 
-        sb = QHBoxLayout()
+        from PyQt6.QtWidgets import QGridLayout
+
+        sb = QGridLayout()
         sb.setSpacing(4)
+        selection_index = 0
+        for column in range(3):
+            sb.setColumnStretch(column, 1)
         for text, slot in [(t('af3_add_sel'), self._af3_add_selected),
                            (t('af3_add_hmm'), self._af3_add_hmm_hits),
                            (t('af3_add_all'), self._af3_add_all_orfs),
                            (t('af3_remove'), self._af3_remove_orf),
                            (t('af3_clear_all'), self._af3_clear_all)]:
-            b = QPushButton(text); b.clicked.connect(slot); sb.addWidget(b)
+            b = QPushButton(text)
+            b.clicked.connect(slot)
+            sb.addWidget(
+                b, selection_index // 3,
+                selection_index % 3
+            )
+            selection_index += 1
             # Add tooltips
             if 'add_selected' in slot.__name__:
                 b.setToolTip(t('tip_af3_add_sel'))
@@ -9714,7 +9811,7 @@ class ppigFinderApp(QMainWindow):
 
         # ── "Predict Selected Pair" button ──────────────────────────────────
         # Enabled only when ≥ 2 rows are selected via Ctrl+click in the table.
-        self._af3_predict_pair_btn = QPushButton("⚡ Predict Selected Pair")
+        self._af3_predict_pair_btn = QPushButton("Predict selected pair")
         self._af3_predict_pair_btn.setEnabled(False)
         self._af3_predict_pair_btn.setToolTip(
             "Ctrl+click two or more ORFs in the list below, then click this button\n"
@@ -9726,11 +9823,11 @@ class ppigFinderApp(QMainWindow):
             "QPushButton:hover { background-color: #1976d2; }"
             "QPushButton:disabled { background-color: #90a4ae; color: #eceff1; }")
         self._af3_predict_pair_btn.clicked.connect(self._af3_predict_selected_pair)
-        sb.addWidget(self._af3_predict_pair_btn)
+        sb.addWidget(self._af3_predict_pair_btn, 2, 0, 1, 2)
 
         # ── "Customize new sequence" (v2.9.2): add a free custom protein/RNA/
         #   DNA entry, or any non-genome sequence, to the selection list above.
-        self._af3_custom_btn = QPushButton("✨ Customize new sequence")
+        self._af3_custom_btn = QPushButton("Custom sequence")
         self._af3_custom_btn.setToolTip(
             "Add a custom sequence (protein, RNA or DNA) that is NOT tied to a "
             "genome ORF.\nIt appears in the list above and can be used for "
@@ -9741,12 +9838,11 @@ class ppigFinderApp(QMainWindow):
             "border-radius: 4px; padding: 3px 8px; }"
             "QPushButton:hover { background-color: #7b1fa2; }")
         self._af3_custom_btn.clicked.connect(self._af3_add_custom_sequence)
-        sb.addWidget(self._af3_custom_btn)
+        sb.addWidget(self._af3_custom_btn, 1, 2)
 
-        sb.addStretch()
         self._af3_sel_count = QLabel("0 ORFs selected")
         self._af3_sel_count.setStyleSheet("font-weight: bold;")
-        sb.addWidget(self._af3_sel_count)
+        sb.addWidget(self._af3_sel_count, 2, 2)
         sel_layout.addLayout(sb)
 
         self._af3_sel_table = QTableWidget()
@@ -10017,6 +10113,26 @@ class ppigFinderApp(QMainWindow):
         ctrl_vbox.addLayout(row3)
         jl.addWidget(ctrl_frame)
         jl.addWidget(self._af3_job_preview_lbl)
+        self._af3_mode_help_toggle = QPushButton(
+            "Show interaction mode help"
+        )
+        self._af3_mode_help_toggle.setCheckable(True)
+        self._af3_mode_help_toggle.setChecked(False)
+
+        self._af3_mode_desc_label.hide()
+
+        def toggle_mode_help(expanded):
+            self._af3_mode_desc_label.setVisible(expanded)
+            self._af3_mode_help_toggle.setText(
+                "Hide interaction mode help" if expanded
+                else "Show interaction mode help"
+            )
+
+        self._af3_mode_help_toggle.toggled.connect(
+            toggle_mode_help
+        )
+
+        jl.addWidget(self._af3_mode_help_toggle)
         jl.addWidget(self._af3_mode_desc_label)
 
         self._af3_jobs_table = QTableWidget()
@@ -10044,6 +10160,36 @@ class ppigFinderApp(QMainWindow):
         _custom_sep.setStyleSheet("color: #ddd;")
         jl.addWidget(_custom_sep)
 
+        self._af3_custom_toggle = QPushButton(
+            "Show custom complex builder"
+        )
+        self._af3_custom_toggle.setCheckable(True)
+        self._af3_custom_toggle.setChecked(False)
+
+        self._af3_custom_panel = QWidget()
+
+        custom_layout = QVBoxLayout(
+            self._af3_custom_panel
+        )
+        custom_layout.setContentsMargins(0, 0, 0, 0)
+        custom_layout.setSpacing(4)
+
+        def toggle_custom_builder(expanded):
+            self._af3_custom_panel.setVisible(expanded)
+            self._af3_custom_toggle.setText(
+                "Hide custom complex builder" if expanded
+                else "Show custom complex builder"
+            )
+
+        self._af3_custom_toggle.toggled.connect(
+            toggle_custom_builder
+        )
+
+        jl.addWidget(self._af3_custom_toggle)
+        jl.addWidget(self._af3_custom_panel)
+
+        self._af3_custom_panel.hide()
+
         # Custom header row
         custom_header = QHBoxLayout()
         custom_header.setSpacing(4)
@@ -10065,7 +10211,7 @@ class ppigFinderApp(QMainWindow):
         btn_add_custom.setToolTip(t('tip_af3_add_custom'))
         custom_header.addWidget(btn_add_custom)
         custom_header.addStretch()
-        jl.addLayout(custom_header)
+        custom_layout.addLayout(custom_header)
 
         # Yellow explanatory label
         _custom_info = QLabel(
@@ -10082,7 +10228,7 @@ class ppigFinderApp(QMainWindow):
         _custom_info.setStyleSheet(
             "background:#fffde7; color:#555; border:1px solid #f9a825;"
             "border-radius:4px; padding:5px 8px; font-size:11px;")
-        jl.addWidget(_custom_info)
+        custom_layout.addWidget(_custom_info)
 
         # Scroll area for dynamic per-subunit rows (A: ORF n=1, B: ORF n=1, …)
         self._custom_scroll = QScrollArea()
@@ -10096,7 +10242,7 @@ class ppigFinderApp(QMainWindow):
         self._custom_rows_layout.setContentsMargins(0, 0, 0, 0)
         self._custom_rows_layout.setSpacing(2)
         self._custom_scroll.setWidget(self._custom_rows_widget)
-        jl.addWidget(self._custom_scroll)
+        custom_layout.addWidget(self._custom_scroll)
 
         # Internal list rebuilt by _af3_rebuild_custom_rows
         self._custom_subunit_rows: list = []
@@ -11472,24 +11618,8 @@ class ppigFinderApp(QMainWindow):
         except Exception:
             pass
 
-        # HPC server state
-        dv_pwd_enc = ''
-        try:
-            pwd = self._dv_pwd.text()
-            if pwd:
-                dv_pwd_enc = base64.b64encode(pwd.encode()).decode('ascii')
-        except Exception:
-            pass
-
-        hpc_state = {
-            'host':       getattr(self, '_dv_host',       None) and self._dv_host.text()       or '',
-            'user':       getattr(self, '_dv_user',       None) and self._dv_user.text()       or '',
-            'port':       getattr(self, '_dv_port',       None) and self._dv_port.value()      or 22,
-            'password':   dv_pwd_enc,
-            'base_path':  getattr(self, '_dv_base_path',  None) and self._dv_base_path.text()  or '~/af3_predictions',
-            'af3cmd':     getattr(self, '_dv_af3cmd',     None) and self._dv_af3cmd.text()     or 'af3_run',
-            'module_cmd': getattr(self, '_dv_module_cmd', None) and self._dv_module_cmd.text() or 'alphafold3',
-        }
+        # Non-secret HPC connection settings only.
+        hpc_state = self._af3_slurm_widget.project_state()
 
         # UI state
         ui_state = {
@@ -12229,28 +12359,11 @@ class ppigFinderApp(QMainWindow):
             print(f"[load_project] UI state restore: {e}")
 
         # ── HPC server ───────────────────────────────────────────
-        dv = data.get('hpc_server', {})
-        try:
-            if dv.get('host'):       self._dv_host.setText(dv['host'])
-            if dv.get('user'):       self._dv_user.setText(dv['user'])
-            if dv.get('port'):       self._dv_port.setValue(int(dv['port']))
-            if dv.get('password'):
-                try:
-                    self._dv_pwd.setText(
-                        base64.b64decode(dv['password'].encode()).decode('utf-8'))
-                except (ValueError, UnicodeDecodeError) as e:
-                    print(f"[load_project] password decode: {e}")
-            if dv.get('base_path'): self._dv_base_path.setText(dv['base_path'])
-            if dv.get('af3cmd'):    self._dv_af3cmd.setText(dv['af3cmd'])
-            if dv.get('module_cmd') is not None:
-                self._dv_module_cmd.setText(dv['module_cmd'])
-        except AttributeError as e:
-            print(f"[load_project] HPC server state: {e}")
-        try:
-            self._hpc_jobs = data.get('hpc_jobs', [])
-            self._dv_refresh_monitor_table()
-        except AttributeError as e:
-            print(f"[load_project] HPC jobs restore: {e}")
+        self._af3_slurm_widget.restore_project_state(
+            data.get('hpc_server', {})
+        )
+
+        self._hpc_jobs = data.get('hpc_jobs', [])
 
         # ── Refresh all UI ────────────────────────────────────
         self._update_orfs_list()
@@ -15119,253 +15232,15 @@ DOMAINS IN NEIGHBORHOOD:
             f"✓ ColabFold exported: {len(self.af3_jobs) - len(skipped_na)} jobs"
             + (f" ({len(skipped_na)} RNA/DNA skipped)" if skipped_na else ""))
 
+
     def _af3_export_slurm_array(self):
-        """Export AF3 jobs as numbered JSON batches + a ready-to-submit SLURM array script.
+        """Use the shared native AF3/Slurm export workflow."""
 
-        One sbatch command submits all batches automatically — no manual loop needed.
-        Each array task runs its own AF3 process, so RAM is fully released between batches
-        (prevents OUT_OF_MEMORY on large interactome scans).
+        widget = self._af3_slurm_widget
 
-        Output layout:
-            <output_dir>/
-                batches/
-                    batch_001/  job_001.json  job_002.json  …  (batch_size jobs)
-                    batch_002/  …
-                    …
-                run_array.sh    ← sbatch run_array.sh  (one command!)
-                submit_all.sh   ← fallback sequential submitter
-        """
-        if not self.af3_jobs:
-            QMessageBox.warning(self, "SLURM Array Export", "Generate AF3 jobs first!"); return
+        self._tabs.setCurrentWidget(widget)
 
-        # ── Config dialog ──────────────────────────────────────────────────
-        dlg = QDialog(self)
-        dlg.setWindowTitle("⚡ Export SLURM Array — anti-OOM batch splitter")
-        dlg.setMinimumWidth(480)
-        dl = QVBoxLayout(dlg)
-
-        n_jobs = len(self.af3_jobs)
-        info = QLabel(
-            f"<b>{n_jobs} AF3 jobs</b> will be split into batches.<br>"
-            "Each batch runs as a SLURM array task — its own process,<br>"
-            "RAM fully released between batches. <b>One sbatch command.</b>")
-        info.setWordWrap(True)
-        dl.addWidget(info)
-
-        grid = QGridLayout()
-        grid.setSpacing(6)
-
-        grid.addWidget(QLabel("Jobs per batch (batch size):"), 0, 0)
-        batch_spin = QSpinBox(); batch_spin.setRange(1, 500); batch_spin.setValue(50)
-        batch_spin.setToolTip("50 is safe for most clusters. Reduce for large proteins.")
-        grid.addWidget(batch_spin, 0, 1)
-
-        n_batches_lbl = QLabel()
-        grid.addWidget(n_batches_lbl, 0, 2)
-
-        grid.addWidget(QLabel("RAM per task (--mem):"), 1, 0)
-        mem_edit = QLineEdit("64G")
-        grid.addWidget(mem_edit, 1, 1)
-
-        grid.addWidget(QLabel("Time per task (--time):"), 2, 0)
-        time_edit = QLineEdit("7-00:00:00")
-        time_edit.setToolTip("Slurm format: D-HH:MM:SS. Check the target partition limits.")
-        grid.addWidget(time_edit, 2, 1)
-
-        grid.addWidget(QLabel("Partition:"), 3, 0)
-        part_edit = QLineEdit()
-        part_edit.setToolTip("Leave blank to use the Slurm default partition.")
-        grid.addWidget(part_edit, 3, 1)
-
-        grid.addWidget(QLabel("GPUs per task (--gres):"), 4, 0)
-        gpu_edit = QLineEdit("gpu:1")
-        grid.addWidget(gpu_edit, 4, 1)
-
-        grid.addWidget(QLabel("CPUs per task (--cpus):"), 5, 0)
-        cpu_spin = QSpinBox(); cpu_spin.setRange(1, 64); cpu_spin.setValue(16)
-        cpu_spin.setToolTip("Check CPU limits on the selected partition.")
-        grid.addWidget(cpu_spin, 5, 1)
-
-        grid.addWidget(QLabel("AF3 command on cluster:"), 6, 0)
-        af3cmd_edit = QLineEdit()
-        try: af3cmd_edit.setText(self._dv_af3cmd.text() or "af3_run")
-        except Exception: af3cmd_edit.setText("af3_run")
-        af3cmd_edit.setToolTip("AF3 command or path on the server")
-        grid.addWidget(af3cmd_edit, 6, 1, 1, 2)
-
-        grid.addWidget(QLabel("Base folder on cluster:"), 7, 0)
-        remote_edit = QLineEdit()
-        try: remote_edit.setText(self._dv_base_path.text() or "~/af3_predictions")
-        except Exception: remote_edit.setText("~/af3_predictions")
-        grid.addWidget(remote_edit, 7, 1, 1, 2)
-
-        dl.addLayout(grid)
-
-        # Live batch counter
-        def _upd():
-            bs = batch_spin.value()
-            nb = (n_jobs + bs - 1) // bs
-            n_batches_lbl.setText(f"→ {nb} arrays")
-        batch_spin.valueChanged.connect(_upd); _upd()
-
-        btns = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-            if QT_VERSION == 6 else QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        btns.accepted.connect(dlg.accept); btns.rejected.connect(dlg.reject)
-        dl.addWidget(btns)
-
-        if (dlg.exec() if QT_VERSION == 6 else dlg.exec_()) != (
-                QDialog.DialogCode.Accepted if QT_VERSION == 6 else QDialog.Accepted):
-            return
-
-        batch_size  = batch_spin.value()
-        mem         = mem_edit.text().strip() or "32G"
-        walltime    = time_edit.text().strip() or "7-00:00:00"
-        partition   = part_edit.text().strip()
-        partition_directive = f"#SBATCH --partition={partition}" if partition else ""
-        partition_flag = f"--partition={partition}" if partition else ""
-        gres        = gpu_edit.text().strip() or "gpu:1"
-        ncpus       = cpu_spin.value()
-        af3cmd      = af3cmd_edit.text().strip() or "af3_run"
-        remote_base = remote_edit.text().strip() or "~/af3_predictions"
-
-        # ── Choose output folder ────────────────────────────────────────────
-        out_dir = QFileDialog.getExistingDirectory(self, "Select output folder for SLURM array export")
-        if not out_dir: return
-        out_path = Path(out_dir)
-        batches_dir = out_path / "batches"
-
-        # ── Split jobs into batches ─────────────────────────────────────────
-        batches = []
-        for i in range(0, len(self.af3_jobs), batch_size):
-            batches.append(self.af3_jobs[i:i + batch_size])
-        n_batches = len(batches)
-
-        prog_dlg = None
-        try:
-            from PyQt6.QtWidgets import QProgressDialog
-        except ImportError:
-            try:
-                from PyQt5.QtWidgets import QProgressDialog
-            except ImportError:
-                pass
-
-        if QProgressDialog:
-            prog_dlg = QProgressDialog(
-                f"Writing {n_jobs} JSONs into {n_batches} batches...", "Cancel", 0, n_batches, self)
-            prog_dlg.setWindowTitle("SLURM Array Export")
-            prog_dlg.setMinimumDuration(0); prog_dlg.setValue(0)
-            QApplication.processEvents()
-
-        try:
-            for bi, batch in enumerate(batches):
-                if prog_dlg and prog_dlg.wasCanceled(): return
-                bdir = batches_dir / f"batch_{bi+1:03d}"
-                bdir.mkdir(parents=True, exist_ok=True)
-                for j in batch:
-                    jdata = {"name": j['name'], "modelSeeds": [],
-                             "sequences": j.get('sequences', []),
-                             "dialect": "alphafoldserver", "version": 2}
-                    safe_name = re.sub(r'[^\w\-.]', '_', j['name'])
-                    with open(bdir / f"{safe_name}.json", 'w', encoding='utf-8') as fh:
-                        json.dump(jdata, fh, indent=2, ensure_ascii=False)
-                if prog_dlg: prog_dlg.setValue(bi + 1); QApplication.processEvents()
-        finally:
-            if prog_dlg: prog_dlg.close()
-
-        # ── Generate run_array.sh ───────────────────────────────────────────
-        genome_safe = re.sub(r'[^\w\-]', '_', self.genome_name or 'interactome')
-        array_script = f"""#!/bin/bash
-#SBATCH --job-name={genome_safe}_array
-#SBATCH --array=1-{n_batches}
-#SBATCH --mem={mem}
-#SBATCH --time={walltime}
-{partition_directive}
-#SBATCH --gres={gres}
-#SBATCH --cpus-per-task={ncpus}
-#SBATCH --output={remote_base}/logs/array_%A_%a.out
-#SBATCH --error={remote_base}/logs/array_%A_%a.err
-
-# ─────────────────────────────────────────────────────────────────────────────
-# ppigfinder SLURM Array — {genome_safe}
-# {n_jobs} AF3 jobs / {batch_size} per batch = {n_batches} array tasks
-# Submit with:  sbatch run_array.sh
-# Each task runs independently → RAM fully released between batches (anti-OOM)
-# ─────────────────────────────────────────────────────────────────────────────
-
-BATCH_DIR="{remote_base}/batches/batch_$(printf '%03d' $SLURM_ARRAY_TASK_ID)"
-OUT_DIR="{remote_base}/results/batch_$(printf '%03d' $SLURM_ARRAY_TASK_ID)"
-mkdir -p "$OUT_DIR"
-mkdir -p "{remote_base}/logs"
-
-echo "[$(date)] Starting array task $SLURM_ARRAY_TASK_ID / {n_batches}"
-echo "  Batch dir : $BATCH_DIR"
-echo "  Output dir: $OUT_DIR"
-echo "  Node      : $(hostname)"
-echo "  GPU       : $CUDA_VISIBLE_DEVICES"
-
-# Run AF3 for every JSON in this batch
-for json_file in "$BATCH_DIR"/*.json; do
-    job_name=$(basename "$json_file" .json)
-    job_out="$OUT_DIR/$job_name"
-    mkdir -p "$job_out"
-    echo "  → Predicting: $job_name"
-    {af3cmd} \
-        --json_path="$json_file" \
-        --output_dir="$job_out"
-done
-
-echo "[$(date)] Task $SLURM_ARRAY_TASK_ID complete."
-"""
-
-        array_path = out_path / "run_array.sh"
-        with open(array_path, 'w', encoding='utf-8') as fh:
-            fh.write(array_script)
-
-        # ── Generate submit_all.sh (sequential fallback) ────────────────────
-        seq_script = f"""#!/bin/bash
-# Sequential fallback — submits each batch as a separate job (not an array).
-# Prefer run_array.sh when your cluster supports job arrays.
-for i in $(seq -w 1 {n_batches}); do
-    sbatch --job-name={genome_safe}_b${{i}} \
-           --mem={mem} --time={walltime} \
-           {partition_flag} --gres={gres} \
-           --cpus-per-task={ncpus} \
-           --wrap="{af3cmd} --json_path={remote_base}/batches/batch_${{i}} --output_dir={remote_base}/results/batch_${{i}}"
-done
-echo "Submitted {n_batches} jobs."
-"""
-        with open(out_path / "submit_all.sh", 'w', encoding='utf-8') as fh:
-            fh.write(seq_script)
-
-        # ── Summary ─────────────────────────────────────────────────────────
-        total_kb = sum(
-            f.stat().st_size for f in batches_dir.rglob("*.json")
-        ) // 1024
-
-        self._status.showMessage(
-            f"✓ SLURM array: {n_jobs} jobs → {n_batches} batches × {batch_size} | "
-            f"run_array.sh ready — sbatch run_array.sh to submit all at once")
-
-        _msg = "\n".join([
-            "Export completo!",
-            "",
-            f"  Pasta: {out_path}",
-            f"  batches/  ({n_batches} pastas, {total_kb:,} KB de JSONs)",
-            "  run_array.sh   <- sbatch run_array.sh",
-            "  submit_all.sh  <- fallback sequencial",
-            "",
-            f"  {n_jobs} jobs | {batch_size} por batch | {n_batches} arrays",
-            f"  RAM per task: {mem} | Time: {walltime}",
-            "",
-            "Como submeter (UM unico comando):",
-            "  1. Copie a pasta 'batches/' para o cluster",
-            "  2. sbatch run_array.sh",
-            "",
-            f"O SLURM dispara os {n_batches} tasks automaticamente.",
-            "RAM released between each batch — no OOM risk.",
-        ])
-        QMessageBox.information(self, "SLURM Array Export", _msg)
+        widget.load_session()
 
     def _af3_show_ranking(self):
         """Show ipTM ranking in a floating dialog (no longer uses the removed _af3_text panel)."""
@@ -24368,57 +24243,21 @@ complexes that share the same architectural pattern.
         except OSError as e:
             QMessageBox.warning(self, "Export TSV", str(e))
 
+
     def _create_hpc_server_tab(self):
-        """Build the generic HPC Server tab with 4 sub-tabs:
-        Connect | Submit | Monitor | Results."""
-        w = QWidget()
-        root = QVBoxLayout(w)
-        root.setContentsMargins(4, 4, 4, 4)
-        root.setSpacing(4)
+        """Cluster-independent AF3 submission interface."""
+        from ppigfinder.ui.af3_slurm_widget import AF3SlurmWidget
 
-        # Paramiko availability banner
-        if not PARAMIKO_AVAILABLE:
-            warn = QLabel(
-                "⚠  paramiko not installed — SSH features disabled.\n"
-                "   Install with:  pip install paramiko")
-            warn.setStyleSheet(
-                "background:#FFF3CD;color:#856404;padding:6px 10px;"
-                "border-radius:4px;font-size:11px;")
-            root.addWidget(warn)
+        self._af3_slurm_widget = AF3SlurmWidget(
+            session_jobs=lambda: self.af3_jobs,
+            import_results=self._load_af3_results_from_menu,
+            parent=self,
+        )
 
-        # Connection status bar (always visible)
-        top_bar = QHBoxLayout()
-        self._dv_status_icon = QLabel("⬤")
-        self._dv_status_icon.setStyleSheet("color:#bbb;font-size:14px;")
-        top_bar.addWidget(self._dv_status_icon)
-        self._dv_status_lbl = QLabel("Not connected")
-        self._dv_status_lbl.setStyleSheet("font-size:11px;color:#666;")
-        top_bar.addWidget(self._dv_status_lbl)
-        top_bar.addStretch()
-        self._dv_disconnect_btn = QPushButton("Disconnect")
-        self._dv_disconnect_btn.setEnabled(False)
-        self._dv_disconnect_btn.clicked.connect(self._hpc_disconnect)
-        self._dv_disconnect_btn.setFixedHeight(24)
-        top_bar.addWidget(self._dv_disconnect_btn)
-        root.addLayout(top_bar)
-
-        # Sub-tabs (DetachableTabWidget — right-click or double-click
-        # a tab to open it in its own resizable window)
-        self._dv_tabs = DetachableTabWidget()
-        self._dv_tabs.setTabPosition(QTabWidget.TabPosition.North
-                                      if QT_VERSION == 6
-                                      else QTabWidget.North)
-        self._dv_tabs.setToolTip(
-            "Tip: right-click any sub-tab (or double-click it) to open "
-            "it in a separate window for more room.")
-        root.addWidget(self._dv_tabs)
-
-        self._dv_build_connect_tab()
-        self._dv_build_submit_tab()
-        self._dv_build_monitor_tab()
-        self._dv_build_results_tab()
-
-        self._tabs.addTab(w, "🖥 Submit AF3 via Server")
+        self._tabs.addTab(
+            self._af3_slurm_widget,
+            "Submit AF3",
+        )
 
     # ── Sub-tab 1: Connect ──────────────────────────────────────
 
@@ -26827,8 +26666,9 @@ def _setup_emoji_font(app):
     # Configure the app font with emoji fallback
     if emoji_font:
         base_font = app.font()
-        new_font = QFont(f"{base_font.family()}, {emoji_font}", base_font.pointSize())
-        app.setFont(new_font)
+        # Preserve native proportional UI typography.
+        # Let Qt handle fallback glyphs and emoji fonts.
+        app.setFont(QFont(base_font))
     else:
         # No emoji font found — replace emojis with ASCII text
         _apply_text_fallback()

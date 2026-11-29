@@ -18,6 +18,8 @@ ppigfinder is a Python desktop application, not a hosted web service. The **core
 
 The current `pyproject.toml` requires Python `>=3.11`, aligned with the implementation described in the preprint. This documentation **recommends 3.11 until CI and fresh installations validate a broader matrix**. PyQt5 support may exist in legacy code, but the documented install below uses PyQt6.
 
+**Responsibility for AlphaFold 3 installation:** Users or HPC administrators must provide a working AlphaFold 3 installation, including its runtime, model parameters, databases and compatible hardware when structural inference is required. The ppigfinder installer does not install these components. See the [AF3 setup guide](af3_local_installation.md).
+
 ## Recommended installers
 
 ### Conda or Mamba

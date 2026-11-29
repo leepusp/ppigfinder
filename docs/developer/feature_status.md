@@ -1,6 +1,6 @@
 # Feature status and portability contract
 
-**Status snapshot: 20 November 2026** — based on the imported v2.9.14 software architecture, source inspection. A module being present is **not** proof of complete integration in the packaged GUI.
+**Status snapshot: 29 November 2026** — based on source inspection, automated integration tests and a real AF3 Slurm execution. A module being present is **not** proof of complete integration in the packaged GUI.
 
 ## What is present in source
 
@@ -72,8 +72,20 @@ supplied by the execution environment, rather than loaded through an assumed
 institutional module. Boltz-2 and FoldCP export inputs but do not execute;
 their placeholder runner scripts fail explicitly with exit code 78.
 
-**Implemented separately:** optional SSH/SFTP connection profiles, strictly
-verified single-file transfer and AF3 command preview. **Not implemented:**
-job submission and monitoring over SSH from the GUI, or PBS and LSF adapters.
+**Implemented:** graphical SSH/SFTP connection management,
+checksum-verified AF3 bundle transfer, Slurm validation,
+submission, array monitoring, cancellation, experiment
+recovery and result download.
+
+The native protein-only AF3 workflow supports official Python,
+Apptainer/Singularity, Docker and configurable custom commands.
+
+**Validation boundary:** a real generated Slurm bundle has
+completed AF3 inference successfully. Automated tests cover
+the new integration components and GUI configuration.
+Full end-to-end graphical SSH/SFTP submission and result
+import remain under validation.
+
+PBS and LSF execution are not established as supported.
 AlphaFold Server remains a separate manual workflow. See the
 [remote connections guide](../user_manual/remote_connections.md).

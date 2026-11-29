@@ -4,7 +4,9 @@
 
 ppigfinder **contains its own first-party AF3 integration**: protein FASTA to native JSON, schema preflight, a local/container execution adapter and a GUI launcher. It **does not bundle** the upstream AlphaFold 3 inference engine, model parameters or databases. Genome inspection, annotation, PPI design, exports and result interpretation work without a GPU or HPC.
 
-There are **three independent paths**:
+**Installation responsibility:** The user or HPC administrator is responsible for installing, configuring and validating the upstream AlphaFold 3 environment. This includes obtaining model parameters under the upstream terms, preparing databases and ensuring compatible CPU/GPU resources. ppigfinder provides input preparation and execution integration, not an AlphaFold 3 installer.
+
+The available execution paths are:
 
 | Path | Requirements | Actual execution |
 | --- | --- | --- |

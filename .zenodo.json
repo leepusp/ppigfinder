@@ -1,0 +1,45 @@
+{
+  "title": "ppigFinder: Protein–Protein Interaction Genomic Finder",
+  "upload_type": "software",
+  "description": "<p>ppigFinder is an open-source Python desktop application supporting bacterial genome and ORF analysis, functional annotation, genomic-context inspection, protein–protein interaction candidate design, AlphaFold Server input export, native AlphaFold 3 input preparation, and predicted-structure result interpretation. Local and remote computation backends are optional and require separately configured software and resources.</p>",
+  "creators": [
+    {
+      "name": "Oka, Gabriel Umaji",
+      "affiliation": "Institute of Chemistry, University of São Paulo (IQ-USP), São Paulo, Brazil; São Carlos Institute of Physics, University of São Paulo (IFSC-USP), São Carlos, Brazil"
+    },
+    {
+      "name": "Adan, Camilla",
+      "affiliation": "Institute of Chemistry, University of São Paulo (IQ-USP), São Paulo, Brazil"
+    },
+    {
+      "name": "Calomeno, Celso Vítor Alves Queiroz",
+      "affiliation": "Institute of Biomedical Sciences, University of São Paulo (ICB-USP), São Paulo, Brazil"
+    },
+    {
+      "name": "Farah, Chuck Shaker",
+      "affiliation": "Institute of Chemistry, University of São Paulo (IQ-USP), São Paulo, Brazil"
+    },
+    {
+      "name": "de Souza, Robson Francisco",
+      "affiliation": "Institute of Biomedical Sciences, University of São Paulo (ICB-USP), São Paulo, Brazil"
+    }
+  ],
+  "keywords": [
+    "protein-protein interaction",
+    "bacterial genomics",
+    "AlphaFold 3",
+    "genomic neighborhood",
+    "functional annotation",
+    "bioinformatics",
+    "scientific software"
+  ],
+  "access_right": "open",
+  "license": "MIT",
+  "related_identifiers": [
+    {
+      "identifier": "10.64898/2026.08.23.746524",
+      "scheme": "doi",
+      "relation": "isDocumentedBy"
+    }
+  ]
+}

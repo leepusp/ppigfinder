@@ -1,0 +1,38 @@
+name: Zenodo metadata preflight (no release)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - CITATION.cff
+      - .zenodo.json
+      - pyproject.toml
+      - scripts/release/**
+      - tests/test_zenodo_metadata.py
+      - .github/workflows/zenodo-metadata.yml
+  push:
+    branches: [main]
+    paths:
+      - CITATION.cff
+      - .zenodo.json
+      - pyproject.toml
+      - scripts/release/**
+      - tests/test_zenodo_metadata.py
+      - .github/workflows/zenodo-metadata.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check Zenodo metadata, without release
+        run: python scripts/release/verify_zenodo.py
+      - name: Metadata regressions
+        run: python -m unittest discover -s tests -p test_zenodo_metadata.py -v

@@ -1,0 +1,1460 @@
+"""Cluster-independent AF3/Slurm submission interface."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from pathlib import Path
+from dataclasses import asdict
+from datetime import datetime, timezone
+
+import json
+import posixpath
+
+try:
+    from PyQt6.QtCore import QThread
+    from PyQt6.QtWidgets import (
+        QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
+        QFormLayout, QGroupBox, QScrollArea,
+        QLineEdit, QComboBox, QSpinBox,
+        QLabel, QPushButton, QPlainTextEdit,
+        QFileDialog, QMessageBox,
+    )
+except ImportError:
+    from PyQt5.QtCore import QThread
+    from PyQt5.QtWidgets import (
+        QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
+        QFormLayout, QGroupBox, QScrollArea,
+        QLineEdit, QComboBox, QSpinBox,
+        QLabel, QPushButton, QPlainTextEdit,
+        QFileDialog, QMessageBox,
+    )
+
+from ppigfinder.integrations.af3.runner import AF3RunnerConfig
+from ppigfinder.integrations.af3.job_adapter import (
+    normalize_protein_jobs,
+)
+
+from ppigfinder.integrations.remote import (
+    RemoteProfile,
+    OpenSSHTransport,
+    SSHTransport,
+)
+
+from ppigfinder.integrations.remote.af3_slurm_remote import (
+    RemoteAF3Slurm,
+)
+
+from ppigfinder.structure_prediction.af3_slurm_bundle import (
+    AF3SlurmConfig,
+    write_af3_slurm_bundle,
+)
+
+
+class OperationWorker(QThread):
+
+    def __init__(self, operation, parent=None):
+        super().__init__(parent)
+        self.operation = operation
+        self.result = None
+        self.error = None
+
+    def run(self):
+        try:
+            self.result = self.operation()
+        except Exception as exc:
+            self.error = f"{type(exc).__name__}: {exc}"
+
+
+class AF3SlurmWidget(QWidget):
+
+    def __init__(
+        self,
+        session_jobs,
+        import_results=None,
+        parent=None,
+    ):
+        super().__init__(parent)
+
+        self.session_jobs = session_jobs
+        self.import_results = import_results
+
+        self.transport = None
+        self.controller = None
+        self.bundle = None
+        self.receipt = None
+        self.jobs = []
+
+        self.worker = None
+        self.callback = None
+
+        self.fields = {}
+        self._field_forms = {}
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+
+        outer.addWidget(scroll)
+
+        self.panel = QWidget()
+        scroll.setWidget(self.panel)
+
+        layout = QVBoxLayout(self.panel)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(10)
+
+        intro = QLabel(
+            "Prepare native AlphaFold 3 inputs and submit "
+            "directly to Slurm. Configure your own AF3 "
+            "installation and HPC resources."
+        )
+
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+
+        def group(title):
+            box = QGroupBox(title)
+            form = QFormLayout(box)
+
+            wrap_policy = getattr(
+                QFormLayout, "RowWrapPolicy", QFormLayout
+            )
+
+            growth_policy = getattr(
+                QFormLayout, "FieldGrowthPolicy", QFormLayout
+            )
+
+            form.setRowWrapPolicy(
+                wrap_policy.WrapLongRows
+            )
+
+            form.setFieldGrowthPolicy(
+                growth_policy.AllNonFixedFieldsGrow
+            )
+
+            form.setHorizontalSpacing(10)
+            form.setVerticalSpacing(6)
+
+            layout.addWidget(box)
+            return form
+
+        def text_field(form, key, label, placeholder=""):
+            field = QLineEdit()
+            field.setPlaceholderText(placeholder)
+            self.fields[key] = field
+            self._field_forms[key] = form
+            form.addRow(label, field)
+            return field
+
+        def number_field(form, key, label, value, maximum):
+            field = QSpinBox()
+            field.setRange(1, maximum)
+            field.setValue(value)
+            self.fields[key] = field
+            form.addRow(label, field)
+            return field
+
+        def buttons(form, actions):
+
+            grid = QGridLayout()
+            grid.setSpacing(5)
+
+            grid.setColumnStretch(0, 1)
+            grid.setColumnStretch(1, 1)
+
+            for index, (title, action) in enumerate(actions):
+
+                button = QPushButton(title)
+                button.setToolTip(title)
+                button.clicked.connect(action)
+
+                row = index // 2
+                column = index % 2
+
+                span = (
+                    2 if index == len(actions) - 1
+                    and column == 0 else 1
+                )
+
+                grid.addWidget(
+                    button, row, column, 1, span
+                )
+
+            form.addRow(grid)
+
+        conn = group("1. SSH connection")
+
+        text_field(conn, "host", "Host / SSH alias")
+        text_field(conn, "username", "Username (optional)")
+
+        port = text_field(
+            conn, "port", "Port", "0 = SSH configuration"
+        )
+        port.setText("0")
+
+        subdir = text_field(
+            conn, "subdir", "Workspace inside remote home"
+        )
+        subdir.setText("ppigfinder-runs")
+
+        self.auth = QComboBox()
+
+        self.auth.addItem("SSH keys / agent", "keys")
+        self.auth.addItem("Password", "password")
+
+        conn.addRow("Authentication", self.auth)
+
+        password = text_field(conn, "password", "Password")
+
+        password.setEchoMode(
+            QLineEdit.EchoMode.Password
+            if hasattr(QLineEdit, "EchoMode")
+            else QLineEdit.Password
+        )
+
+        password.setEnabled(False)
+
+        def update_auth_fields(*_):
+
+            enabled = (
+                self.auth.currentData() == "password"
+            )
+
+            password.setEnabled(enabled)
+
+            self._set_field_row_visible(
+                "password", enabled
+            )
+
+        self.auth.currentIndexChanged.connect(
+            update_auth_fields
+        )
+
+        update_auth_fields()
+
+        buttons(conn, [
+            ("Connect", self.connect_remote),
+            ("Disconnect", self.disconnect_remote),
+            ("Discover Slurm resources", self.discover_resources),
+        ])
+
+        self.connection_status = QLabel("Not connected")
+        conn.addRow(self.connection_status)
+
+        inputs = group("2. Prediction jobs")
+
+        buttons(inputs, [
+            ("Load jobs from current session", self.load_session),
+            ("Load JSON files", self.load_files),
+        ])
+
+        self.jobs_label = QLabel("0 jobs loaded")
+        inputs.addRow(self.jobs_label)
+
+        number_field(
+            inputs, "seeds", "Model seeds", 1, 100
+        )
+
+        self.template_mode = QComboBox()
+
+        self.template_mode.addItem(
+            "Preserve input / default", "preserve"
+        )
+        self.template_mode.addItem(
+            "Disable templates", "disable"
+        )
+
+        inputs.addRow("Templates", self.template_mode)
+
+        af3 = group("3. AF3 execution backend")
+
+        self.backend = QComboBox()
+
+        self.backend.addItem(
+            "Official Python", "official"
+        )
+        self.backend.addItem(
+            "Apptainer / Singularity", "apptainer"
+        )
+        self.backend.addItem(
+            "Docker", "docker"
+        )
+
+        af3.addRow("Backend", self.backend)
+
+        text_field(
+            af3, "python", "AF3 Python executable",
+            "/path/to/python"
+        )
+
+        text_field(
+            af3, "script", "Official AF3 script",
+            "/path/to/run_alphafold.py"
+        )
+
+        text_field(
+            af3, "model_dir", "Model parameters directory"
+        )
+
+        text_field(
+            af3, "db_dir", "Database directory"
+        )
+
+        text_field(
+            af3, "activation", "Activation script (optional)",
+            "/path/to/setup.sh"
+        )
+
+        text_field(
+            af3, "apptainer_command", "Container executable",
+            "apptainer or singularity"
+        )
+
+        text_field(
+            af3, "apptainer_image", "Container image (.sif)"
+        )
+
+        text_field(
+            af3, "container_python", "Python inside container",
+            "python"
+        )
+
+        text_field(
+            af3, "container_script", "AF3 script inside container",
+            "/path/to/run_alphafold.py"
+        )
+
+        text_field(
+            af3, "docker_image", "Docker image"
+        )
+
+        text_field(
+            af3, "docker_gpu_request", "Docker GPU request",
+            "Explicit allocation-specific GPU selection"
+        )
+
+        self.backend.addItem(
+            "Custom command", "custom"
+        )
+
+        text_field(
+            af3, "custom_command", "AF3 command",
+            "af3"
+        )
+
+        custom_help = QLabel(
+            "Enter an executable name for official AF3 syntax, "
+            "or a full command template using "
+            "{json_path}, {output_dir}, {job_name}, "
+            "{model_dir} and {db_dir}. "
+            "The command must run inside the Slurm allocation."
+        )
+
+        custom_help.setWordWrap(True)
+
+        self._custom_help = custom_help
+        af3.addRow(custom_help)
+
+        preview_button = QPushButton(
+            "Preview AF3 command"
+        )
+
+        preview_button.clicked.connect(
+            self.preview_runner_command
+        )
+
+        af3.addRow(preview_button)
+
+        self.backend.currentIndexChanged.connect(
+            self.update_backend_fields
+        )
+
+        self.update_backend_fields()
+
+        slurm = group("4. Slurm resources")
+
+        self.partition = QComboBox()
+        self.partition.setEditable(True)
+        self.partition.addItem("")
+
+        slurm.addRow("Partition / queue", self.partition)
+
+        text_field(slurm, "account", "Account (optional)")
+        text_field(slurm, "qos", "QoS (optional)")
+        text_field(slurm, "memory", "Memory", "e.g. 32G")
+        text_field(slurm, "walltime", "Walltime", "HH:MM:SS")
+        text_field(slurm, "gres", "GPU / GRES", "e.g. gpu:1")
+
+        number_field(
+            slurm, "cpus", "CPUs per task", 1, 4096
+        )
+
+        number_field(
+            slurm, "jobs_per_task", "Predictions per task",
+            1, 10000
+        )
+
+        number_field(
+            slurm, "max_concurrent", "Maximum concurrent tasks",
+            1, 10000
+        )
+
+        execution = group("5. Prepare and submit")
+
+        name = text_field(
+            execution, "experiment", "Experiment directory"
+        )
+
+        name.setText(
+            "af3_" + datetime.now(timezone.utc).strftime(
+                "%Y%m%d_%H%M%S"
+            )
+        )
+
+        text_field(
+            execution, "remote_root",
+            "Absolute remote experiment path",
+            "Resolved on connect; required for offline export"
+        )
+
+        buttons(execution, [
+            ("Export bundle", self.export_bundle),
+            ("Open existing bundle", self.open_bundle),
+            ("Upload bundle", self.upload_bundle),
+        ])
+
+        buttons(execution, [
+            ("Validate Slurm", self.validate_bundle),
+            ("Submit to Slurm", self.submit_bundle),
+        ])
+
+        monitor = group("6. Monitor and results")
+
+        text_field(monitor, "job_id", "Slurm job ID")
+
+        buttons(monitor, [
+            ("Recover experiment", self.recover_experiment),
+            ("Refresh array status", self.refresh_status),
+            ("Cancel array", self.cancel_array),
+        ])
+
+        buttons(monitor, [
+            ("Download results and logs", self.download_results)
+        ])
+
+        if self.import_results:
+            buttons(monitor, [
+                ("Import local AF3 results", self.import_results)
+            ])
+
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setMinimumHeight(130)
+        self.log.setMaximumBlockCount(2000)
+
+        layout.addWidget(self.log)
+        layout.addStretch()
+
+        # Any execution-configuration change requires a new bundle.
+        excluded = {
+            "host", "username", "port",
+            "subdir", "password", "job_id",
+        }
+
+        for key, field in self.fields.items():
+
+            if key in excluded:
+                continue
+
+            if isinstance(field, QLineEdit):
+                field.textChanged.connect(
+                    self.invalidate_bundle
+                )
+
+            elif isinstance(field, QSpinBox):
+                field.valueChanged.connect(
+                    self.invalidate_bundle
+                )
+
+        self.backend.currentIndexChanged.connect(
+            self.invalidate_bundle
+        )
+
+        self.template_mode.currentIndexChanged.connect(
+            self.invalidate_bundle
+        )
+
+        self.partition.currentTextChanged.connect(
+            self.invalidate_bundle
+        )
+
+    def value(self, key):
+        return self.fields[key].text().strip()
+
+    @property
+    def busy(self):
+        return self.worker is not None
+
+    def _set_field_row_visible(self, key, visible):
+
+        field = self.fields[key]
+        form = self._field_forms[key]
+
+        if hasattr(form, "setRowVisible"):
+
+            form.setRowVisible(field, visible)
+
+        else:
+
+            label = form.labelForField(field)
+
+            if label is not None:
+                label.setVisible(visible)
+
+            field.setVisible(visible)
+
+    def update_backend_fields(self, *_):
+
+        mode = self.backend.currentData()
+
+        groups = {
+            "official": ("python", "script"),
+            "custom": ("custom_command",),
+            "apptainer": (
+                "apptainer_command", "apptainer_image",
+            ),
+            "container": (
+                "container_python", "container_script",
+            ),
+            "docker": (
+                "docker_image", "docker_gpu_request",
+            ),
+        }
+
+        for group, keys in groups.items():
+
+            enabled = (
+                mode == group
+                or group == "container"
+                and mode in ("docker", "apptainer")
+            )
+
+            for key in keys:
+
+                self.fields[key].setEnabled(enabled)
+
+                self._set_field_row_visible(
+                    key, enabled
+                )
+
+        self._custom_help.setVisible(
+            mode == "custom"
+        )
+
+    def report(self, message):
+        self.log.appendPlainText(str(message))
+
+    def fail(self, message):
+        self.report(f"ERROR: {message}")
+
+    def ask(self, title, message):
+
+        yes = (
+            QMessageBox.StandardButton.Yes
+            if hasattr(QMessageBox, "StandardButton")
+            else QMessageBox.Yes
+        )
+
+        no = (
+            QMessageBox.StandardButton.No
+            if hasattr(QMessageBox, "StandardButton")
+            else QMessageBox.No
+        )
+
+        return QMessageBox.question(
+            self, title, message, yes | no, no
+        ) == yes
+
+    def launch(self, operation, callback):
+
+        if self.busy:
+            return
+
+        self.callback = callback
+        self.worker = OperationWorker(operation, self)
+
+        self.panel.setEnabled(False)
+
+        self.worker.finished.connect(self.finished)
+
+        self.worker.start()
+
+    def finished(self):
+
+        worker = self.worker
+        callback = self.callback
+
+        self.worker = None
+        self.callback = None
+
+        self.panel.setEnabled(True)
+
+        try:
+            if worker.error:
+                self.fail(worker.error)
+            else:
+                callback(worker.result)
+        except Exception as exc:
+            self.fail(str(exc))
+        finally:
+            worker.deleteLater()
+
+    def connect_remote(self):
+
+        if self.transport is not None:
+            self.fail("Disconnect the current session first.")
+            return
+
+        try:
+            profile = RemoteProfile(
+                name="interactive",
+                host=self.value("host"),
+                username=self.value("username"),
+                port=int(self.value("port") or "0"),
+                remote_subdir=self.value("subdir"),
+            )
+
+            password = None
+
+            if self.auth.currentData() == "password":
+                password = self.fields["password"].text()
+
+                if not password:
+                    raise ValueError("Enter an SSH password")
+
+            self.fields["password"].clear()
+
+        except Exception as exc:
+            self.fail(str(exc))
+            return
+
+        transport_type = (
+            OpenSSHTransport
+            if OpenSSHTransport.is_available()
+            else SSHTransport
+        )
+
+        def operation():
+
+            transport = transport_type(
+                profile, password=password
+            )
+
+            try:
+                transport.connect()
+                return transport
+            except Exception:
+                transport.close()
+                raise
+
+        self.launch(operation, self.connected)
+
+    def connected(self, transport):
+
+        self.transport = transport
+        self.controller = RemoteAF3Slurm(transport)
+
+        self.receipt = None
+
+        self.connection_status.setText(
+            f"Connected: {transport.profile.host}"
+        )
+
+        self.fields["remote_root"].setText(
+            self.controller.bundle_path(
+                self.value("experiment")
+            )
+        )
+
+        for key in (
+            "host", "username", "port", "subdir", "password"
+        ):
+            self.fields[key].setEnabled(False)
+
+        self.auth.setEnabled(False)
+
+        self.report("SSH/SFTP_CONNECTED")
+
+    def disconnect_remote(self):
+
+        if self.busy:
+            return
+
+        if self.transport is not None:
+            self.transport.close()
+
+        self.transport = None
+        self.controller = None
+        self.receipt = None
+
+        self.connection_status.setText("Not connected")
+        self.fields["job_id"].clear()
+
+        for key in ("host", "username", "port", "subdir"):
+            self.fields[key].setEnabled(True)
+
+        self.auth.setEnabled(True)
+
+        self.fields["password"].setEnabled(
+            self.auth.currentData() == "password"
+        )
+
+    def require_controller(self):
+
+        if self.controller is None:
+            self.fail("Connect to an HPC first.")
+            return None
+
+        return self.controller
+
+    def discover_resources(self):
+
+        controller = self.require_controller()
+
+        if controller is None:
+            return
+
+        self.launch(
+            controller.resources,
+            self.resources_received,
+        )
+
+    def resources_received(self, rows):
+
+        current = self.partition.currentText()
+
+        self.partition.clear()
+        self.partition.addItem("")
+
+        for name in sorted({r.partition for r in rows}):
+            self.partition.addItem(name)
+
+        self.partition.setCurrentText(current)
+
+        for row in rows:
+            self.report(
+                json.dumps(
+                    asdict(row), ensure_ascii=False
+                )
+            )
+
+    def set_jobs(self, jobs):
+
+        payloads = normalize_protein_jobs(jobs)
+
+        self.jobs = payloads
+        self.bundle = None
+        self.receipt = None
+
+        self.jobs_label.setText(
+            f"{len(payloads):,} native AF3 jobs loaded"
+        )
+
+        self.report(
+            f"NATIVE_AF3_JOBS={len(payloads)}"
+        )
+
+    def load_session(self):
+
+        try:
+            self.set_jobs(
+                deepcopy(self.session_jobs())
+            )
+        except Exception as exc:
+            self.fail(str(exc))
+
+    def load_files(self):
+
+        files, _ = QFileDialog.getOpenFileNames(
+            self,
+            "Load AF3 JSON files",
+            "",
+            "JSON files (*.json)",
+        )
+
+        if not files:
+            return
+
+        try:
+            jobs = []
+
+            for file in files:
+
+                data = json.loads(
+                    Path(file).read_text(encoding="utf-8")
+                )
+
+                jobs.extend(
+                    data if isinstance(data, list)
+                    else [data]
+                )
+
+            self.set_jobs(jobs)
+
+        except Exception as exc:
+            self.fail(str(exc))
+
+
+
+    def command_preview(self):
+
+        from pathlib import PurePosixPath
+
+        from ppigfinder.integrations.af3.runner import (
+            build_hpc_af3_command,
+        )
+
+        name = self.value("experiment")
+
+        if self.controller is not None:
+            remote = self.controller.bundle_path(name)
+        else:
+            remote = self.value("remote_root")
+
+        example = not remote or not self.jobs
+
+        root = PurePosixPath(
+            remote or "/path/to/experiment"
+        )
+
+        job_name = (
+            self.jobs[0]["name"]
+            if self.jobs
+            else "protein_A_B"
+        )
+
+        argv = build_hpc_af3_command(
+            self.runner_config(),
+            str(root / "inputs/job_000001.json"),
+            str(root / "results/job_000001"),
+            job_name=job_name,
+        )
+
+        return argv, example
+
+    def preview_runner_command(self):
+
+        import shlex
+
+        try:
+            argv, example = self.command_preview()
+
+            heading = (
+                "Illustrative command preview"
+                if example
+                else "First prediction command preview"
+            )
+
+            message = heading + "\\n\\n" + shlex.join(argv)
+
+            self.report(message)
+
+            QMessageBox.information(
+                self,
+                "AF3 command preview",
+                message,
+            )
+
+        except Exception as exc:
+            self.fail(str(exc))
+
+    def runner_config(self):
+
+        return AF3RunnerConfig(
+            mode=self.backend.currentData(),
+            python=self.value("python"),
+            script=self.value("script"),
+            model_dir=self.value("model_dir"),
+            db_dir=self.value("db_dir"),
+            apptainer_command=(
+                self.value("apptainer_command")
+                or "apptainer"
+            ),
+            apptainer_image=self.value("apptainer_image"),
+            container_python=(
+                self.value("container_python")
+                or "python"
+            ),
+            container_script=self.value("container_script"),
+            docker_image=self.value("docker_image"),
+            docker_gpu_request=self.value("docker_gpu_request"),
+            custom_command=self.value("custom_command"),
+        )
+
+    def resource_config(self):
+
+        return AF3SlurmConfig(
+            cpus=self.fields["cpus"].value(),
+            memory=self.value("memory"),
+            walltime=self.value("walltime"),
+            gres=self.value("gres"),
+            partition=self.partition.currentText().strip(),
+            account=self.value("account"),
+            qos=self.value("qos"),
+            jobs_per_task=self.fields["jobs_per_task"].value(),
+            max_concurrent=self.fields["max_concurrent"].value(),
+            activation_script=self.value("activation"),
+        )
+
+    def export_bundle(self):
+
+        try:
+            if not self.jobs:
+                raise ValueError("Load prediction jobs first")
+
+            name = self.value("experiment")
+
+            from ppigfinder.integrations.remote.profiles import (
+                safe_relative_path,
+            )
+
+            safe_relative_path(name)
+
+            if "/" in name:
+                raise ValueError("Use one experiment name")
+
+            runner = self.runner_config()
+            resources = self.resource_config()
+
+            remote_root = (
+                self.controller.bundle_path(name)
+                if self.controller is not None
+                else self.value("remote_root")
+            )
+
+            if posixpath.basename(remote_root) != name:
+                raise ValueError(
+                    "Remote path must end with the experiment name"
+                )
+
+            self.fields["remote_root"].setText(remote_root)
+
+            destination = QFileDialog.getExistingDirectory(
+                self, "Select local parent directory"
+            )
+
+            if not destination:
+                return
+
+            target = Path(destination) / name
+
+            jobs = deepcopy(self.jobs)
+
+            n_seeds = self.fields["seeds"].value()
+
+            seeds = (
+                list(range(1, n_seeds + 1))
+                if n_seeds > 1 else None
+            )
+
+            templates = (
+                False
+                if self.template_mode.currentData() == "disable"
+                else None
+            )
+
+            self.launch(
+                lambda: write_af3_slurm_bundle(
+                    jobs, target, remote_root,
+                    runner, resources,
+                    seeds=seeds,
+                    use_templates=templates,
+                ),
+                self.bundle_created,
+            )
+
+        except Exception as exc:
+            self.fail(str(exc))
+
+    def bundle_created(self, bundle):
+
+        self.fields["job_id"].clear()
+
+        self.bundle = bundle
+        self.receipt = None
+
+        self.report(f"BUNDLE={bundle.root}")
+        self.report(f"JOBS={bundle.job_count}")
+        self.report(f"ARRAY_TASKS={bundle.task_count}")
+
+    def upload_bundle(self):
+
+        controller = self.require_controller()
+
+        if controller is None:
+            return
+
+        if self.bundle is None:
+            self.fail("Export a bundle first.")
+            return
+
+        bundle = self.bundle
+
+        name = posixpath.basename(
+            bundle.remote_root
+        )
+
+        if not self.ask(
+            "Upload AF3 bundle",
+            f"Transfer {bundle.job_count} jobs to "
+            f"{bundle.remote_root}?",
+        ):
+            return
+
+        self.launch(
+            lambda: controller.upload_bundle(
+                bundle.root, name
+            ),
+            self.bundle_uploaded,
+        )
+
+    def bundle_uploaded(self, receipt):
+
+        self.receipt = receipt
+
+        self.report(
+            f"UPLOAD_VERIFIED={receipt.remote_root}"
+        )
+
+    def validate_bundle(self):
+
+        controller = self.require_controller()
+        receipt = self.receipt
+
+        if controller is None:
+            return
+
+        if receipt is None:
+            self.fail("Upload the bundle first.")
+            return
+
+        self.launch(
+            lambda: controller.validate(receipt),
+            lambda result: self.report(
+                f"SLURM_VALIDATION=PASS\n{result}"
+            ),
+        )
+
+    def submit_bundle(self):
+
+        controller = self.require_controller()
+        receipt = self.receipt
+
+        if controller is None:
+            return
+
+        if receipt is None:
+            self.fail("Upload the bundle first.")
+            return
+
+        if not self.ask(
+            "Confirm Slurm submission",
+            f"Submit {receipt.job_count} predictions "
+            f"as {receipt.task_count} Slurm tasks?",
+        ):
+            return
+
+        self.launch(
+            lambda: controller.submit(
+                receipt, confirm=True
+            ),
+            self.submitted,
+        )
+
+    def submitted(self, job_id):
+
+        self.fields["job_id"].setText(job_id)
+
+        self.report(f"SLURM_JOB_ID={job_id}")
+
+    def refresh_status(self):
+
+        controller = self.require_controller()
+
+        if controller is None:
+            return
+
+        job_id = self.value("job_id")
+
+        self.launch(
+            lambda: controller.array_status(job_id),
+            lambda result: self.report(
+                json.dumps(result, indent=2)
+            ),
+        )
+
+    def cancel_array(self):
+
+        controller = self.require_controller()
+
+        if controller is None:
+            return
+
+        job_id = self.value("job_id")
+
+        if not self.ask(
+            "Cancel Slurm array",
+            f"Cancel Slurm job {job_id}?",
+        ):
+            return
+
+        self.launch(
+            lambda: controller.cancel(
+                job_id, confirm=True
+            ),
+            lambda _: self.report(
+                f"CANCEL_REQUESTED={job_id}"
+            ),
+        )
+
+    def _connection_project_state(self):
+
+        return {
+            "host": self.value("host"),
+            "user": self.value("username"),
+            "port": int(self.value("port") or "0"),
+            "remote_subdir": self.value("subdir"),
+        }
+
+    def _restore_connection_project_state(self, state):
+
+        if self.transport is not None:
+            self.report(
+                "Disconnect before restoring another HPC connection."
+            )
+            return
+
+        for key, target in (
+            ("host", "host"),
+            ("user", "username"),
+            ("port", "port"),
+            ("remote_subdir", "subdir"),
+        ):
+            if key in state:
+                self.fields[target].setText(
+                    str(state[key])
+                )
+
+        # Never restore saved passwords or legacy commands.
+
+
+    def invalidate_bundle(self, *_):
+
+        had_bundle = (
+            self.bundle is not None
+            or self.receipt is not None
+        )
+
+        self.bundle = None
+        self.receipt = None
+
+        if had_bundle:
+            self.report(
+                "Configuration changed. Export a new bundle "
+                "or reopen a previously exported experiment."
+            )
+
+    def open_bundle(self):
+
+        if self.busy:
+            return
+
+        directory = QFileDialog.getExistingDirectory(
+            self, "Open existing AF3 bundle"
+        )
+
+        if not directory:
+            return
+
+        from ppigfinder.integrations.remote.af3_slurm_remote import (
+            _read_bundle,
+        )
+
+        from ppigfinder.structure_prediction.af3_slurm_bundle import (
+            AF3SlurmBundle,
+        )
+
+        try:
+            root = Path(directory).absolute()
+
+            manifest, _ = _read_bundle(root)
+
+            remote = manifest["remote_root"]
+            name = posixpath.basename(remote)
+
+            if self.controller is not None:
+
+                if self.controller.bundle_path(name) != remote:
+                    raise ValueError(
+                        "Bundle belongs to a different remote workspace"
+                    )
+
+            if not self.ask(
+                "Open existing AF3 bundle",
+                f"Open {manifest['job_count']} saved predictions "
+                f"targeting {remote}? The saved bundle configuration "
+                "will be used, not the current form values.",
+            ):
+                return
+
+            self.fields["experiment"].setText(name)
+            self.fields["remote_root"].setText(remote)
+            self.fields["job_id"].clear()
+
+            self.bundle = AF3SlurmBundle(
+                root=root,
+                remote_root=remote,
+                job_count=manifest["job_count"],
+                task_count=manifest["task_count"],
+            )
+
+            self.receipt = None
+
+            self.report(f"EXISTING_BUNDLE={root}")
+
+        except Exception as exc:
+            self.fail(str(exc))
+
+    def recover_experiment(self):
+
+        controller = self.require_controller()
+
+        if controller is None:
+            return
+
+        if self.bundle is None:
+            self.fail("Open an existing bundle first.")
+            return
+
+        bundle = self.bundle
+
+        self.launch(
+            lambda: controller.recover_bundle(bundle.root),
+            self.experiment_recovered,
+        )
+
+    def experiment_recovered(self, result):
+
+        receipt, job_id, attempted = result
+
+        self.receipt = receipt
+        self.fields["job_id"].setText(job_id or "")
+
+        self.report(
+            f"RECOVERED_EXPERIMENT={receipt.remote_root}"
+        )
+
+        if job_id:
+            self.report(f"SLURM_JOB_ID={job_id}")
+
+        elif attempted:
+            self.report(
+                "Previous submission attempt found, "
+                "but the job ID was not recorded. "
+                "Check the Slurm queue before retrying."
+            )
+
+        else:
+            self.report("EXPERIMENT_UPLOADED_NOT_SUBMITTED")
+
+    def download_results(self):
+
+        controller = self.require_controller()
+        receipt = self.receipt
+
+        if controller is None:
+            return
+
+        if receipt is None:
+            self.fail("Upload or recover an experiment first.")
+            return
+
+        directory = QFileDialog.getExistingDirectory(
+            self, "Select local download parent directory"
+        )
+
+        if not directory:
+            return
+
+        name = posixpath.basename(receipt.remote_root)
+
+        stamp = datetime.now(timezone.utc).strftime(
+            "%Y%m%d_%H%M%S"
+        )
+
+        target = Path(directory) / (
+            f"{name}_results_{stamp}"
+        )
+
+        if not self.ask(
+            "Download experiment results",
+            "Download the currently available results and logs? "
+            "Running jobs may produce additional files later.",
+        ):
+            return
+
+        self.launch(
+            lambda: controller.download_results(
+                receipt, target
+            ),
+            lambda result: self.report(
+                json.dumps(result, indent=2)
+            ),
+        )
+
+
+    _EXECUTION_TEXT_FIELDS = (
+        "python",
+        "script",
+        "model_dir",
+        "db_dir",
+        "activation",
+        "apptainer_command",
+        "apptainer_image",
+        "container_python",
+        "container_script",
+        "docker_image",
+        "docker_gpu_request",
+        "custom_command",
+        "account",
+        "qos",
+        "memory",
+        "walltime",
+        "gres",
+    )
+
+    _EXECUTION_INTEGER_FIELDS = (
+        "cpus",
+        "jobs_per_task",
+        "max_concurrent",
+        "seeds",
+    )
+
+    def project_state(self):
+
+        state = self._connection_project_state()
+
+        execution = {
+            "schema_version": 1,
+            "backend": self.backend.currentData(),
+            "partition": self.partition.currentText(),
+            "template_mode": self.template_mode.currentText(),
+            "fields": {},
+        }
+
+        for key in self._EXECUTION_TEXT_FIELDS:
+
+            field = self.fields.get(key)
+
+            if isinstance(field, QLineEdit):
+                execution["fields"][key] = field.text()
+
+        for key in self._EXECUTION_INTEGER_FIELDS:
+
+            field = self.fields.get(key)
+
+            if isinstance(field, QSpinBox):
+                execution["fields"][key] = field.value()
+
+        state["af3_execution"] = execution
+
+        return state
+
+    def restore_project_state(self, state):
+
+        if self.transport is not None or self.busy:
+            self.report(
+                "Disconnect and finish active operations "
+                "before restoring another project."
+            )
+            return
+
+        if not isinstance(state, dict):
+            raise ValueError("Invalid HPC project configuration")
+
+        self._restore_connection_project_state(state)
+
+        execution = state.get("af3_execution", {})
+
+        if not isinstance(execution, dict):
+            raise ValueError("Invalid AF3 execution configuration")
+
+        version = execution.get("schema_version", 1)
+
+        if version != 1:
+            raise ValueError(
+                "Unsupported AF3 execution configuration version"
+            )
+
+        values = execution.get("fields", {})
+
+        if not isinstance(values, dict):
+            raise ValueError("Invalid AF3 configuration fields")
+
+        mode = execution.get("backend", "official")
+
+        index = self.backend.findData(mode)
+
+        if index < 0:
+            index = self.backend.findData("official")
+
+        self.backend.setCurrentIndex(index)
+
+        for key in self._EXECUTION_TEXT_FIELDS:
+
+            field = self.fields.get(key)
+            value = values.get(key, "")
+
+            if not isinstance(value, str):
+                continue
+
+            if isinstance(field, QLineEdit):
+                field.setText(value)
+
+        for key in self._EXECUTION_INTEGER_FIELDS:
+
+            field = self.fields.get(key)
+            value = values.get(key, 1)
+
+            if not isinstance(field, QSpinBox):
+                continue
+
+            if type(value) is not int:
+                continue
+
+            if field.minimum() <= value <= field.maximum():
+                field.setValue(value)
+
+        partition = execution.get("partition", "")
+
+        if isinstance(partition, str):
+            self.partition.setCurrentText(partition)
+
+        template_mode = execution.get("template_mode", "")
+
+        index = self.template_mode.findText(template_mode)
+
+        self.template_mode.setCurrentIndex(
+            index if index >= 0 else 0
+        )
+
+        # A restored configuration does not establish a connection,
+        # authorize submission or recover a remote job automatically.
+
+        self.invalidate_bundle()
+
+        self.fields["job_id"].clear()
+
+        self.update_backend_fields()
