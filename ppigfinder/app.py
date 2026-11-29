@@ -116,7 +116,7 @@ def main() -> int:
         app = QApplication(sys.argv)
     app.setApplicationName("ppigFinder")
     app.setApplicationDisplayName("ppigfinder")
-    app.setApplicationVersion("2.9.14")
+    app.setApplicationVersion("2.10.0")
     app.setStyle("Fusion")
 
     _setup_emoji_font(app)

@@ -29,3 +29,27 @@ Remote execution on HPC
 Full guide and installation
   https://leepusp.github.io/ppigfinder/user_manual/complete_guide/
   https://leepusp.github.io/ppigfinder/user_manual/installation/
+
+
+Native AF3 Slurm workflow
+
+  ppigfinder-af3-slurm --help
+  ppigfinder-af3-slurm resources
+  ppigfinder-af3-slurm prepare --help
+  ppigfinder-af3-slurm submit BUNDLE --confirm
+  ppigfinder-af3-slurm status JOB_ID
+  ppigfinder-af3-slurm recover BUNDLE
+  ppigfinder-af3-slurm download BUNDLE --out RESULTS
+  ppigfinder-af3-slurm cancel JOB_ID --confirm
+
+  For Remote HPC, add --host HOST --user USER
+  before the subcommand.
+
+  Add --ask-password when required.
+
+  Install ppigfinder[recommended] for SSH/SFTP.
+
+  For Current HPC, omit the SSH options.
+
+  Full documentation:
+  https://leepusp.github.io/ppigfinder/user_manual/hpc_submission/

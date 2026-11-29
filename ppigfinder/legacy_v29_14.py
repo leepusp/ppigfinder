@@ -902,7 +902,7 @@ from pathlib import Path
 from collections import defaultdict
 from datetime import datetime
 
-APP_VERSION = "2.9.14"
+APP_VERSION = "2.10.0"
 APP_BUILD = "v29.14"
 APP_RELEASE_LABEL = f"{APP_VERSION} — {APP_BUILD}"
 

@@ -1,5 +1,47 @@
 # Changelog
 
+## v2.10.0 — Release preparation
+
+### AlphaFold 3 execution
+
+- Added Current HPC execution without SSH.
+- Added Remote HPC execution through SSH/SFTP.
+- Unified AF3 execution under Run AlphaFold 3.
+- Added configurable native AF3 command templates.
+- Simplified bundle preparation and confirmed submission.
+- Added a terminal workflow for resource discovery,
+  preparation, submission, monitoring, recovery,
+  cancellation and result retrieval.
+- Added checksum-verified experiment and result transfers.
+- Preserved protection against duplicate submission attempts.
+
+### Scientific result interpretation
+
+- Corrected selected-model ranking score precision.
+- Prevented diffusion samples from being counted as
+  independent native AF3 prediction jobs.
+- Preserved optional sample-level analysis.
+- Validated modular sequential and parallel parsing.
+- Validated graphical lazy and full result parsing
+  against real AlphaFold 3 outputs.
+
+### Documentation and distribution
+
+- Documented graphical, Current HPC and Remote HPC workflows.
+- Added terminal execution instructions and batch examples.
+- Prepared software citation and Zenodo metadata.
+- Retained independent installation requirements for AF3,
+  reference databases, model parameters and compute resources.
+
+### Validation
+
+- 147 automated regression tests and 19 subtests passed.
+- Real remote Slurm submission, inference and result retrieval passed.
+- Real Current HPC submission and recovery passed.
+- Full manual GUI usability and cross-platform installation
+  coverage remain separate validation tasks.
+
+
 ## Documentation and distribution track — 2026-11-20
 
 - Consolidated the v1 distribution repository's README, MkDocs site and Python application source into a single public-facing workflow.

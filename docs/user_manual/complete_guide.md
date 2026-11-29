@@ -2,7 +2,7 @@
 
 **ppigfinder — Protein–Protein Interaction Genomic Finder**
 
-This guide consolidates the user-supplied preliminary 27-page slide manual, the packaged source code and the public documentation. It focuses on a **reproducible, guided scientific workflow**: genome → ORFs → annotation → candidate selection → structural job preparation → confidence analysis. Screen names and positions may vary across versions; the historical screenshots below were extracted from the **v2.2 manual**. The current codebase identifies software version 2.9.14 in package metadata.
+This guide consolidates the user-supplied preliminary 27-page slide manual, the packaged source code and the public documentation. It focuses on a **reproducible, guided scientific workflow**: genome → ORFs → annotation → candidate selection → structural job preparation → confidence analysis. Screen names and positions may vary across versions; the historical screenshots below were extracted from the **v2.2 manual**. The current software version is 2.10.0.
 
 ## 1. Scientific scope and limitations
 

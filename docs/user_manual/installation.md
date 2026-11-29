@@ -50,7 +50,7 @@ and [Mamba guide](https://mamba.readthedocs.io/en/latest/user_guide/mamba.html).
 
 ### Download from this site
 
-[Download ppigfinder 2.9.14 (.whl)](https://leepusp.github.io/ppigfinder/downloads/ppigfinder-2.9.14-py3-none-any.whl){ .md-button .md-button--primary }
+[Download ppigfinder 2.10.0 (.whl)](https://leepusp.github.io/ppigfinder/downloads/ppigfinder-2.10.0-py3-none-any.whl){ .md-button .md-button--primary }
 
 The wheel works with Python 3.11 or newer on Windows, Linux and macOS, subject
 to the availability of dependencies for your Python version and hardware.
@@ -60,7 +60,7 @@ Open a terminal in the folder where you saved the wheel:
 
     ```powershell
     py -3.11 -m venv ppigfinder-env
-    .\ppigfinder-env\Scripts\python.exe -m pip install '.\ppigfinder-2.9.14-py3-none-any.whl[gui,recommended]'
+    .\ppigfinder-env\Scripts\python.exe -m pip install '.\ppigfinder-2.10.0-py3-none-any.whl[gui,recommended]'
     .\ppigfinder-env\Scripts\ppigfinder.exe
     ```
 
@@ -68,9 +68,33 @@ Open a terminal in the folder where you saved the wheel:
 
     ```bash
     python3 -m venv ppigfinder-env
-    ./ppigfinder-env/bin/python -m pip install './ppigfinder-2.9.14-py3-none-any.whl[gui,recommended]'
+    ./ppigfinder-env/bin/python -m pip install './ppigfinder-2.10.0-py3-none-any.whl[gui,recommended]'
     ./ppigfinder-env/bin/ppigfinder
     ```
+
+### Terminal-only installation
+
+After downloading the wheel:
+
+~~~bash
+# Core package
+python -m pip install ./ppigfinder-2.10.0-py3-none-any.whl
+
+# Remote HPC with SSH/SFTP
+python -m pip install './ppigfinder-2.10.0-py3-none-any.whl[recommended]'
+
+# Complete desktop installation
+python -m pip install './ppigfinder-2.10.0-py3-none-any.whl[gui,recommended]'
+~~~
+
+Paramiko is required for remote SSH/SFTP workflows,
+including when OpenSSH handles authentication.
+
+Clean installation and offscreen GUI initialization
+have been validated on Linux/WSL with Python 3.13.
+
+See the [AF3 execution guide](hpc_submission.md)
+for terminal and HPC workflows.
 
 ### Install with the graphical assistant
 

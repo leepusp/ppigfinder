@@ -43,7 +43,13 @@ jobs:
         run: python -c "import os; from pathlib import Path; f = open(os.environ['GITHUB_PATH'], 'a', encoding='utf-8'); print(Path('.venv', 'Scripts' if os.name == 'nt' else 'bin').resolve(), file=f); f.close()"
       - name: Syntax check
         run: python -m compileall -q ppigfinder main.py
-      - name: Run regression suite
+      - name: Install test dependencies
+        run: python -m pip install pytest
+      - name: Run complete Linux regression suite
+        if: runner.os == 'Linux'
+        run: python -m pytest tests -q --tb=short
+      - name: Run cross-platform unittest suite
+        if: runner.os != 'Linux'
         run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Scientific and Slurm script self-checks
         if: runner.os == 'Linux'
