@@ -82,19 +82,7 @@ def install_modular_gui_actions(window) -> None:
     except Exception:
         LOGGER.exception("Optional ppigfinder menu action could not be installed")
 
-    try:
-        from ppigfinder.ui.af3_runner_dialog import show_af3_runner_dialog
-
-        install_action_once(
-            window,
-            menu_title="AlphaFold",
-            action_text="AF3 Local/Container Runner",
-            attribute_name="_ppig_af3_runner_dialog_installed",
-            callback=show_af3_runner_dialog,
-        )
-    except Exception:
-        import logging
-        logging.getLogger(__name__).exception("AF3 runner dialog could not be registered")
+    # Standalone AF3 is accessible from Run AlphaFold 3.
 
     try:
         from ppigfinder.ui.remote_connections_dialog import show_remote_connections_dialog

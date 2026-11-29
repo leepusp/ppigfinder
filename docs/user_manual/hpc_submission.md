@@ -1,256 +1,62 @@
-# Execution environments: from desktop to HPC
+# Run AlphaFold 3: desktop, terminal and HPC
 
-**HPC is optional.** ppigfinder's candidate discovery and JSON export are distinct from executing structure prediction. The application should not assume one cluster, SSH host, scheduler, GPU model or institutional account.
+AlphaFold 3 is an optional external dependency.
+ppigfinder prepares protein prediction jobs, manages Slurm
+execution and retrieves results. It does not install AF3,
+model parameters, reference databases or cluster infrastructure.
 
-**HPC prerequisites:** The user or cluster administrator must provide a functional AlphaFold 3 installation, model parameters, databases, compatible runtime and authorized computational resources on the target HPC. ppigfinder does not install AlphaFold 3 or configure the cluster infrastructure.
+## Choose an execution target
 
-## Choose your route
-
-| Route | Required access | Current path |
-|---|---|---|
-| **AlphaFold Server** | Web browser/account | Export JSON; submit manually; download/import outputs |
-| **Local AF3 wrapper** | Installed runner, models, databases, appropriate resources | Command preparation via `AlphaFoldService`; end-to-end environment-specific validation required |
-| **Slurm cluster** | Cluster account, installed AF3 and suitable allocation | Graphical SSH/Slurm workflow or manual bundle execution; inspect resource directives before submitting |
-| **PBS / LSF** | Cluster-specific tools | Files for adapters exist; modular submission path is not established as complete |
-| **Boltz-2 / FoldCP** | Validated independent installations | Input writer scaffolding available; runner integration remains provisional |
-
-## Distinguish two independent settings
-
-- **Prediction backend**: AlphaFold Server, native AF3, or a future validated alternative. Determines input schema and resulting file formats.
-- **Execution target**: manual web submission, local process, or a scheduler/cluster. Determines job execution, monitoring, transfer and cancellation.
-
-An institution-specific profile should contain values such as hostname, SSH port, remote workspace, scheduler type, queue/partition name, GPU request syntax, module commands, executable locations, database roots and resource limits. None belongs in general-purpose source code as an irrevocable default.
-
-For local AF3 (official Python runner, Docker or institutional wrapper) see
-[AF3 installation and local execution](af3_local_installation.md). These local
-adapters require no scheduler, remote connection or SSH.
-
-## Submit AF3 from the graphical interface
-
-The graphical workflow is available from
-**AlphaFold → Submit AF3**.
-
-AlphaFold 3 must already be installed and operational on the
-target execution environment. ppigfinder does not install AF3,
-its model parameters or its reference databases.
-
-### Step 1 — Connect to the HPC cluster
-
-Enter the SSH hostname or alias, username and port.
-Port `0` uses the SSH configuration.
-
-Select SSH key/agent authentication or password authentication,
-then click **Connect**.
-
-Click **Discover Slurm resources** to inspect the available
-partitions and configured computational resources.
-
-### Step 2 — Load prediction jobs
-
-Generate prediction jobs in **AlphaFold → Job builder**,
-then use **Load jobs from current session**.
-
-Alternatively, use **Load JSON files** to import existing
-prediction inputs.
-
-The current Slurm bundle adapter supports native protein-only
-AF3 inputs. Configure model seeds and template handling.
-
-### Step 3 — Configure the AF3 execution backend
-
-Choose the backend corresponding to the existing installation:
-
-- **Official Python:** AF3 Python executable and official runner.
-- **Apptainer / Singularity:** container executable and image.
-- **Docker:** container image and explicit GPU allocation.
-- **Custom command:** an existing executable or command template.
-
-Model parameters, database paths and optional environment
-activation must match the target installation.
-
-When an executable named `af3` supports the official AF3
-command-line arguments, enter its name and configure the
-required model and database paths.
-
-When an existing wrapper uses a different command-line
-interface, supply its complete command template.
-
-For example, a wrapper supporting these arguments can use:
-
-~~~bash
-af3 --json-path {json_path} --job-name {job_name} --workdir {output_dir} --stage all --executor local
-~~~
-
-This is an illustrative wrapper syntax, not a universal
-AF3 command. Additional resource or installation-specific
-arguments may be required.
-
-Supported placeholders:
-
-| Placeholder | Meaning |
+| Target | When to use it |
 |---|---|
-| `{json_path}` | Generated native AF3 input JSON |
-| `{output_dir}` | Prediction output directory |
-| `{job_name}` | Prediction job name |
-| `{model_dir}` | Configured model parameters directory |
-| `{db_dir}` | Configured database directory |
+| Current HPC | ppigfinder is running on a cluster with Slurm access |
+| Remote HPC | ppigfinder is running on another computer with SSH access to the cluster |
+| Standalone execution | AF3 is installed on the current machine and no scheduler is required |
+| AlphaFold Server | Export compatible JSON and submit manually through the website |
 
-A complete command template must contain `{json_path}` and
-`{output_dir}`.
+Current HPC does not require an SSH connection.
 
-Use **Preview AF3 command** to review the rendered command.
-Custom commands must execute within the allocated Slurm job
-rather than submitting another scheduler job.
+Both HPC modes support the same native protein-only AF3
+bundle format, resource configuration and Slurm lifecycle.
 
-### Step 4 — Configure Slurm resources
+## Prerequisites
 
-Enter the partition, CPU count, memory, walltime and GPU/GRES
-request allowed by the target cluster.
+- Python 3.11 or newer.
+- An installed ppigfinder environment.
+- A functional AF3 installation on the execution host.
+- Access to the required model parameters and databases.
+- Authorized Slurm resources for HPC execution.
+- SSH/SFTP access for Remote HPC only.
 
-Account and QoS are optional where permitted by site policy.
+Verify the AF3 executable and its arguments in the target
+environment before preparing production jobs.
 
-Configure predictions per array task and the maximum number
-of concurrent tasks.
+## Configure the AF3 command
 
-There are no mandatory institution-specific resource defaults.
+ppigfinder does not assume an institutional executable,
+scheduler partition, GPU model or database location.
 
-### Step 5 — Prepare and submit
+The graphical interface supports Official Python,
+Apptainer/Singularity, Docker and Custom command.
 
-1. Choose an experiment directory.
-2. Click **Export bundle** to generate the native inputs,
-   manifest, checksums and Slurm scripts.
-3. Click **Upload bundle** to transfer the experiment.
-4. Click **Validate Slurm** to verify the scheduler script.
-5. Click **Submit to Slurm** and confirm the submission.
+The terminal workflow accepts an executable or a complete
+command template.
 
-Alternatively, inspect and transfer the exported bundle
-manually. From its remote experiment directory:
+### Official AF3 command syntax
 
-~~~bash
-bash submit.sh --validate
-bash submit.sh --submit
-~~~
-
-Do not submit the same experiment twice.
-
-### Step 6 — Monitor and retrieve results
-
-Use the returned Slurm job ID to refresh array status.
-
-Existing experiments can be reopened and recovered.
-Completed outputs and logs can be retrieved with
-**Download results and logs**.
-
-Use **Import local AF3 results** or the main AF3 results
-loader to inspect compatible prediction outputs.
-
-### Validation status
-
-A real AF3 prediction using the generated Slurm bundle
-and an existing HPC wrapper has completed successfully.
-
-The backend command builders, input normalization,
-bundle generation, remote-operation logic and GUI configuration
-have automated test coverage.
-
-Real remote submission has also been validated from a
-Linux/WSL desktop using the graphical submission component.
-
-The validation covered:
-
-- Password authentication through OpenSSH.
-- SSH multiplexing and SFTP connectivity.
-- Slurm resource discovery.
-- Native AF3 input preparation.
-- Checksum-verified bundle transfer.
-- Slurm script validation.
-- Actual array submission and job-ID retrieval.
-- Queue and accounting status retrieval.
-- AF3 initialization and MSA searches inside the allocation.
-
-The final completion, integrated result download and
-scientific result import are evaluated separately.
-
-This validation does not imply compatibility with every
-cluster, authentication mechanism or container runtime.
-
-## Generic Slurm process (advanced users)
-
-1. Confirm the intended native AF3 schema and run-command syntax on the target cluster.
-2. Generate AF3 JSONs, a job manifest, and scheduler scripts from ppigfinder.
-3. Review `#SBATCH` directives for CPU, RAM, wall time, partition, GPU/GRES and array concurrency.
-4. Activate the actual AF3 environment **inside** the allocation. Ensure that any wrapper's local executor does not submit nested Slurm jobs.
-5. Submit with `sbatch` according to local cluster policy.
-6. Inspect `squeue`, `sacct` and job logs with the correct account permissions; only after completion, transfer outputs for parsing.
-
-Run these commands **on a host with Slurm configured**, after installing ppigfinder there:
-
-```bash
-ppigfinder-slurm resources
-ppigfinder-slurm validate path/to/reviewed_submit_af3.slurm
-ppigfinder-slurm submit path/to/reviewed_submit_af3.slurm --confirm
-ppigfinder-slurm status 12345
-ppigfinder-slurm logs 12345
-ppigfinder-slurm cancel 12345 --confirm
-```
-
-Replace `12345` with the returned job ID. Validation asks Slurm to check the script without enqueuing it. The logs command reports the stdout and stderr paths while Slurm retains the job details. The CLI uses the Slurm configuration of the host where it runs. The graphical SSH/SFTP dialog handles file transfers separately.
-
-Use `resources` to inspect partition availability, time limits, node states, CPU, memory and configured GRES. Multiple rows for the same partition represent distinct node groups. These values describe the cluster configuration and do not guarantee job placement. Set partition, GPU/GRES, account and other resources according to the target site's policy. The generic script generator can receive a user-defined `SlurmClusterProfile` with partition and GPU mappings.
-
-## Validate the Slurm lifecycle
-
-From a source checkout on a Slurm host, in a directory shared with compute
-nodes, use the ppigfinder environment's Python:
-
-```bash
-python scripts/developer/check_slurm_lifecycle.py
-python scripts/developer/check_slurm_lifecycle.py --submit
-```
-
-The first command checks visible resources and validates the batch script
-without submitting. The second submits a one-CPU job and checks the queue,
-`sacct` exit status and log files. It uses 128 MiB and a two-minute time
-limit. Supply `--partition`, `--account` or `--qos` if required by the site.
-The script reports its output directory and requests cancellation of its own
-job if it cannot confirm completion.
-
-
-## Configurable AF3 execution command
-
-The AF3 execution environment must be installed and configured
-by the user or HPC administrator. ppigfinder does not install
-AlphaFold 3, model parameters or reference databases.
-
-The portable Submit AF3 workflow supports:
-
-- Official Python installation.
-- Docker.
-- Apptainer or Singularity.
-- Custom execution command.
-
-### Executable with official AF3 syntax
-
-Select Custom command and enter:
-
-~~~bash
-af3
-~~~
-
-Configure the model and database directories separately.
-ppigfinder automatically adds the official AF3 arguments:
+An executable name alone, such as `af3`, receives
+the official AF3 arguments:
 
 ~~~bash
 af3 --json_path={json_path} --model_dir={model_dir} --db_dir={db_dir} --output_dir={output_dir}
 ~~~
 
-The executable name or absolute path can be changed according
-to the target HPC installation.
+Model and database paths must be configured in this mode.
 
-### Executable with custom syntax
+### Custom wrapper syntax
 
-If the installed wrapper uses a different command-line
-interface, enter its complete command template.
+If the installed executable accepts different arguments,
+provide a complete command template.
 
 For example:
 
@@ -258,42 +64,318 @@ For example:
 af3 --json-path {json_path} --job-name {job_name} --workdir {output_dir} --stage all --executor local
 ~~~
 
-This is an example of a custom wrapper, not the official
-AlphaFold 3 command-line interface.
+This example represents one possible wrapper interface.
+Use the actual command supported by your installation.
 
-The following placeholders are available:
+Do not assume that all executables named af3 accept these
+arguments.
 
 | Placeholder | Meaning |
-| --- | --- |
-| {json_path} | Native AF3 input JSON |
-| {output_dir} | Prediction output directory |
-| {job_name} | Prediction name |
-| {model_dir} | Model parameters directory |
-| {db_dir} | Reference database directory |
+|---|---|
+| `{json_path}` | Generated native AF3 input |
+| `{output_dir}` | Prediction-specific output directory |
+| `{job_name}` | Prediction name |
+| `{model_dir}` | Configured model directory |
+| `{db_dir}` | Configured database directory |
 
-Both input and output placeholders are required.
+Input and output placeholders are required in complete
+custom templates.
 
-Model and database placeholders are optional in custom
-templates when the installed executable manages these paths.
+Model and database paths are optional when the wrapper
+manages them internally and the corresponding placeholders
+are absent.
 
-The command is expanded independently for each prediction.
-Shell expressions are not evaluated.
+All execution-side paths refer to the HPC environment.
 
-When ppigfinder manages Slurm submission, the configured
-executor must run inside the existing allocation without
-submitting another scheduler job.
+The configured runner must execute inside the Slurm
+allocation and must not submit another scheduler job.
 
-Use Preview AF3 command to inspect the generated arguments.
+Shell expressions are not evaluated in command templates.
 
-AF3 and Slurm execution settings are retained in the
-project configuration. SSH passwords are not stored.
+## Run from the graphical interface
 
-Do not include credentials or tokens in command templates
-or shared project files.
+Open **AlphaFold → Run AlphaFold 3**.
 
-### Validation status
+1. Select Current HPC or Remote HPC.
+2. Initialize the current HPC workspace or connect through SSH.
+3. Discover Slurm resources.
+4. Load prediction jobs from the current session or native JSON files.
+5. Select the AF3 backend and configure the executable.
+6. Set CPU, memory, walltime, partition and GPU/GRES.
+7. Enter an experiment name.
+8. Click **Prepare and submit** and review the confirmation.
+9. Use the returned Slurm job ID to monitor execution.
+10. Retrieve completed results and import compatible AF3 outputs.
 
-Command construction, bundle generation, configuration
-persistence and simulated execution are covered by automated
-tests. Real inference requires an independently configured
-and validated AlphaFold 3 installation.
+The absolute HPC experiment path is resolved automatically
+after initialization or connection.
+
+Custom commands that manage their own model and database
+paths do not require these fields.
+
+The advanced controls support individual bundle export,
+staging, validation, submission and recovery.
+
+Standalone execution without Slurm is available from the
+same panel. Do not start standalone GPU inference on an
+HPC login node.
+
+## Run from the terminal
+
+The terminal workflow uses the same bundle generation,
+integrity verification and scheduler controllers as the
+graphical submission component.
+
+No graphical session is required.
+
+### Current HPC
+
+Run the following on a host with Slurm access, using the
+ppigfinder Python environment.
+
+Define a convenient shell function named `slurm`:
+
+~~~bash
+slurm() {
+    python -m ppigfinder.integrations.remote.af3_slurm_cli "$@"
+}
+~~~
+
+This function is an optional shortcut, not a native Slurm
+scheduler executable.
+
+After installing the updated package, the equivalent
+installed command is `ppigfinder-af3-slurm`.
+
+Discover resources:
+
+~~~bash
+slurm resources
+~~~
+
+### Remote HPC
+
+Run the following from your local computer, using its
+ppigfinder Python environment.
+
+~~~bash
+slurm() {
+    python -m ppigfinder.integrations.remote.af3_slurm_cli \
+        --host research-hpc \
+        --user your_username \
+        --ask-password \
+        "$@"
+}
+~~~
+
+Replace the SSH hostname and username with your own values.
+
+Omit `--ask-password` when using configured SSH keys or
+an SSH agent.
+
+Host keys must be verified before connecting.
+Passwords are requested interactively and are not stored.
+
+The workspace defaults to `ppigfinder-runs` inside the
+execution host's home directory.
+
+Use `--workspace` before the subcommand to select a
+different home-relative workspace. Keep the same target
+and workspace for subsequent experiment operations.
+
+On a computer without Slurm, specify the remote host.
+Installing Slurm locally is unnecessary for Remote HPC.
+
+### Prepare native AF3 predictions
+
+Start with a native AF3 JSON exported from ppigfinder
+or generated by a compatible native input writer.
+
+The AlphaFold Server JSON dialect is not interchangeable
+with native AF3 inputs.
+
+~~~bash
+EXPERIMENT=screening_001
+BUNDLE="$HOME/.ppigfinder/af3-bundles/$EXPERIMENT"
+
+slurm prepare \
+    --json input.json \
+    --name "$EXPERIMENT" \
+    --bundle "$BUNDLE" \
+    --command 'af3 --json-path {json_path} --job-name {job_name} --workdir {output_dir} --stage all --executor local' \
+    --partition compute \
+    --cpus 8 \
+    --memory 128G \
+    --walltime 02:00:00 \
+    --gres gpu:1
+~~~
+
+The resources above are illustrative. Replace them with
+requests authorized by your cluster. GPU sharing, account,
+QoS and additional wrapper arguments depend on site policy.
+
+The `--bundle` path refers to the client filesystem, while
+the experiment name and workspace determine the execution
+directory on the HPC.
+
+The bundle path must not already exist and must be separate
+from the HPC experiment directory.
+
+Preparation generates native inputs, Slurm scripts,
+a manifest and SHA-256 checksums. It stages the files,
+verifies their integrity and validates the Slurm script.
+
+Preparation does not submit a job.
+
+Keep the generated bundle for subsequent recovery,
+submission and result retrieval.
+
+For a bare executable using official syntax, replace
+the custom command with:
+
+~~~bash
+--command af3 --model-dir /path/to/models --db-dir /path/to/databases
+~~~
+
+These are arguments to the prepare command, not a separate
+shell command.
+
+### Submit
+
+After reviewing the preparation result:
+
+~~~bash
+slurm submit "$BUNDLE" --confirm
+~~~
+
+Record the returned job ID.
+
+An explicit confirmation flag is required.
+
+The controller prevents duplicate submission attempts for
+the same experiment. If submission is uncertain, inspect
+the queue and recover the experiment instead of retrying.
+
+### Monitor
+
+~~~bash
+slurm status 12345
+~~~
+
+Replace 12345 with the actual job ID.
+
+The status report includes queue information, accounting
+records and exit codes, when accounting is available.
+
+### Recover
+
+~~~bash
+slurm recover "$BUNDLE"
+~~~
+
+Recovery verifies the experiment identity and reports the
+previously recorded job ID and submission-attempt state.
+
+### Retrieve completed results
+
+After successful job completion:
+
+~~~bash
+slurm download "$BUNDLE" \
+    --out "$HOME/af3-results/$EXPERIMENT"
+~~~
+
+The output directory must not already exist.
+
+The controller verifies the bundle identity and copies
+results and logs with checksum verification.
+
+For Current HPC, the completed outputs are also accessible
+directly in the experiment's results directory.
+
+Import compatible structures and confidence files using
+the ppigfinder AF3 results loader.
+
+### Cancel
+
+~~~bash
+slurm cancel 12345 --confirm
+~~~
+
+Only cancel an authorized job that you intend to stop.
+
+### Batch predictions
+
+Provide multiple native JSON files with:
+
+~~~bash
+--json inputs/*.json
+~~~
+
+Configure the following additional prepare arguments
+according to available resources:
+
+~~~bash
+--jobs-per-task 2 --max-concurrent 4
+~~~
+
+This assigns up to two sequential predictions per array
+task and permits up to four concurrent tasks, subject to
+scheduler policy.
+
+Optional arguments include:
+
+- `--seeds`: override model seeds.
+- `--disable-templates`: disable structural templates.
+- `--activation`: HPC environment activation script.
+- `--account`: scheduler account.
+- `--qos`: scheduler QoS.
+- `--model-dir` and `--db-dir`: execution-side data paths.
+
+Run `slurm --help` or `slurm prepare --help` for details.
+
+## Troubleshooting
+
+| Error | Action |
+|---|---|
+| Slurm tools unavailable | Use Remote HPC or run on a configured Slurm host |
+| SSH authentication failed | Verify credentials, host key and standard SSH connectivity |
+| Model/database directory required | Check whether the command uses official syntax or data-directory placeholders |
+| Experiment already exists | Choose a new name or recover the existing experiment |
+| No bundle prepared | Prepare and validate the experiment before submission |
+| Submission attempt already exists | Recover the experiment and inspect the queue; do not resubmit blindly |
+
+## Validation evidence
+
+Real remote AF3 submission from a Linux/WSL desktop
+has completed successfully on a Slurm HPC cluster.
+
+The remote experiment completed in approximately 45 minutes
+with exit code 0:0. The terminal workflow subsequently
+recovered the experiment and downloaded 25 result files
+and two Slurm log files with checksum verification.
+
+The retrieved outputs included five sampled structures,
+the selected structure, confidence data and ranking scores.
+
+Current HPC execution without SSH has also passed real
+resource discovery, bundle staging, integrity verification,
+scheduler validation, submission and experiment recovery.
+
+The automated regression suite passed 140 tests and
+19 subtests, including seven dedicated CLI regression tests.
+
+The simplified graphical submission path has automated
+Qt regression coverage. Complete manual usability testing,
+scientific result import and final completion of the
+Current HPC validation experiment remain separate gates.
+
+Validation on one cluster does not establish compatibility
+with every scheduler, runtime or authentication mechanism.
+
+## Related documentation
+
+- [AlphaFold 3 installation](af3_local_installation.md)
+- [Protein interactions and structural prediction](alphafold.md)
+- [Remote connections](remote_connections.md)
+- [Feature status](../developer/feature_status.md)

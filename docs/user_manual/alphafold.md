@@ -47,7 +47,7 @@ PPI candidates
   → parsing and confidence summaries
 ```
 
-Open **AlphaFold → Submit AF3** to configure an existing
+Open **AlphaFold → Run AlphaFold 3** to configure an existing
 AF3 installation using one of four execution backends:
 
 - Official Python.

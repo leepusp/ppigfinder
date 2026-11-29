@@ -96,8 +96,28 @@ The integration test automated GUI field configuration and
 directory selection while using the actual remote-operation
 methods.
 
-Completion of the integrated experiment, result retrieval
-and scientific import remain separate validation gates.
+### Current HPC and terminal workflow
+
+Additional real-cluster validation established:
+
+- Successful completion of the remotely submitted AF3 job.
+- Terminal SSH resource discovery and queue/accounting queries.
+- Verified experiment recovery.
+- Checksum-verified retrieval of 25 result files and two logs.
+- Five sampled structures and their ranking/confidence files.
+- Current HPC initialization without SSH.
+- Current HPC bundle preparation, validation, real submission
+  and recovery of the scheduler job ID.
+- 140 automated tests and 19 subtests passed.
+
+The terminal interface is available through
+`ppigfinder-af3-slurm` or the corresponding Python module.
+
+The [execution guide](../user_manual/hpc_submission.md)
+documents an optional `slurm` shell function for both targets.
+
+Current HPC completion, manual GUI usability and scientific
+result import remain separate validation gates.
 
 PBS and LSF execution are not established as supported.
 AlphaFold Server remains a separate manual workflow. See the

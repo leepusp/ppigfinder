@@ -50,6 +50,13 @@ from ppigfinder.structure_prediction.af3_slurm_bundle import (
 )
 
 
+from ppigfinder.integrations.remote.af3_slurm_local import (
+    LocalWorkspace,
+    LocalAF3Slurm,
+    require_slurm,
+)
+
+
 class OperationWorker(QThread):
 
     def __init__(self, operation, parent=None):
@@ -106,13 +113,27 @@ class AF3SlurmWidget(QWidget):
         layout.setSpacing(10)
 
         intro = QLabel(
-            "Prepare native AlphaFold 3 inputs and submit "
-            "directly to Slurm. Configure your own AF3 "
-            "installation and HPC resources."
+            "Run AlphaFold 3 on the current HPC or a remote "
+            "Slurm cluster. For standalone execution without "
+            "Slurm, use the local execution button below."
         )
 
         intro.setWordWrap(True)
         layout.addWidget(intro)
+
+        local_button = QPushButton(
+            "Local / standalone execution (no Slurm)"
+        )
+
+        local_button.clicked.connect(
+            self.open_standalone_runner
+        )
+
+        layout.addWidget(local_button)
+
+        self.operation_status = QLabel("")
+        self.operation_status.setWordWrap(True)
+        layout.addWidget(self.operation_status)
 
         def group(title):
             box = QGroupBox(title)
@@ -184,7 +205,25 @@ class AF3SlurmWidget(QWidget):
 
             form.addRow(grid)
 
-        conn = group("1. SSH connection")
+            return [
+                grid.itemAt(i).widget()
+                for i in range(grid.count())
+            ]
+
+        conn = group("1. Execution target")
+        self._connection_form = conn
+
+        self.target = QComboBox()
+
+        self.target.addItem(
+            "Remote HPC (SSH)", "remote"
+        )
+
+        self.target.addItem(
+            "Current HPC (no SSH)", "current"
+        )
+
+        conn.addRow("Target", self.target)
 
         text_field(conn, "host", "Host / SSH alias")
         text_field(conn, "username", "Username (optional)")
@@ -195,7 +234,7 @@ class AF3SlurmWidget(QWidget):
         port.setText("0")
 
         subdir = text_field(
-            conn, "subdir", "Workspace inside remote home"
+            conn, "subdir", "HPC workspace inside home directory"
         )
         subdir.setText("ppigfinder-runs")
 
@@ -234,11 +273,13 @@ class AF3SlurmWidget(QWidget):
 
         update_auth_fields()
 
-        buttons(conn, [
+        connection_buttons = buttons(conn, [
             ("Connect", self.connect_remote),
             ("Disconnect", self.disconnect_remote),
             ("Discover Slurm resources", self.discover_resources),
         ])
+
+        self._connect_button = connection_buttons[0]
 
         self.connection_status = QLabel("Not connected")
         conn.addRow(self.connection_status)
@@ -345,11 +386,13 @@ class AF3SlurmWidget(QWidget):
         )
 
         custom_help = QLabel(
-            "Enter an executable name for official AF3 syntax, "
-            "or a full command template using "
-            "{json_path}, {output_dir}, {job_name}, "
-            "{model_dir} and {db_dir}. "
-            "The command must run inside the Slurm allocation."
+            "An executable name uses official AF3 arguments "
+            "and requires model/database paths. "
+            "For an existing custom wrapper, enter its complete "
+            "command template with {json_path} and {output_dir}. "
+            "Optional placeholders: {job_name}, {model_dir}, {db_dir}. "
+            "All AF3 paths refer to the HPC environment. "
+            "Do not submit nested Slurm jobs."
         )
 
         custom_help.setWordWrap(True)
@@ -404,7 +447,7 @@ class AF3SlurmWidget(QWidget):
         execution = group("5. Prepare and submit")
 
         name = text_field(
-            execution, "experiment", "Experiment directory"
+            execution, "experiment", "Experiment name"
         )
 
         name.setText(
@@ -415,15 +458,35 @@ class AF3SlurmWidget(QWidget):
 
         text_field(
             execution, "remote_root",
-            "Absolute remote experiment path",
-            "Resolved on connect; required for offline export"
+            "HPC experiment path",
+            "Automatic after initialization; manual for offline export"
         )
 
-        buttons(execution, [
+        quick_submit = QPushButton(
+            "Prepare and submit"
+        )
+
+        quick_submit.clicked.connect(
+            self.prepare_and_submit
+        )
+
+        execution.addRow(quick_submit)
+
+        advanced_help = QLabel(
+            "Advanced controls: export, stage, validate "
+            "or recover individual experiments."
+        )
+
+        advanced_help.setWordWrap(True)
+        execution.addRow(advanced_help)
+
+        staging_buttons = buttons(execution, [
             ("Export bundle", self.export_bundle),
             ("Open existing bundle", self.open_bundle),
             ("Upload bundle", self.upload_bundle),
         ])
+
+        self._stage_button = staging_buttons[2]
 
         buttons(execution, [
             ("Validate Slurm", self.validate_bundle),
@@ -490,6 +553,90 @@ class AF3SlurmWidget(QWidget):
             self.invalidate_bundle
         )
 
+        self.target.currentIndexChanged.connect(
+            self.target_changed
+        )
+
+        self.auth.currentIndexChanged.connect(
+            self.update_target_fields
+        )
+
+        self.fields["experiment"].textChanged.connect(
+            self.update_experiment_path
+        )
+
+        self.fields["custom_command"].textChanged.connect(
+            self.update_backend_fields
+        )
+
+        self.update_target_fields()
+
+    def update_experiment_path(self, *_):
+
+        if self.controller is None:
+            return
+
+        try:
+            path = self.controller.bundle_path(
+                self.value("experiment")
+            )
+        except ValueError:
+            path = ""
+
+        self.fields["remote_root"].setText(path)
+
+    def open_standalone_runner(self):
+
+        from ppigfinder.ui.af3_runner_dialog import (
+            show_af3_runner_dialog,
+        )
+
+        show_af3_runner_dialog(self)
+
+    def update_target_fields(self, *_):
+
+        current = self.target.currentData() == "current"
+
+        for key in ("host", "username", "port"):
+            self._set_field_row_visible(
+                key, not current
+            )
+
+        form = self._connection_form
+
+        if hasattr(form, "setRowVisible"):
+            form.setRowVisible(self.auth, not current)
+        else:
+            label = form.labelForField(self.auth)
+            if label is not None:
+                label.setVisible(not current)
+            self.auth.setVisible(not current)
+
+        self._set_field_row_visible(
+            "password",
+            not current
+            and self.auth.currentData() == "password"
+        )
+
+        self._connect_button.setText(
+            "Initialize HPC workspace"
+            if current else "Connect"
+        )
+
+        self._stage_button.setText(
+            "Stage bundle on HPC"
+            if current else "Upload bundle"
+        )
+
+    def target_changed(self, *_):
+
+        self.update_target_fields()
+        self.invalidate_bundle()
+
+        self.fields["remote_root"].clear()
+        self.fields["job_id"].clear()
+        self.fields["password"].clear()
+
     def value(self, key):
         return self.fields[key].text().strip()
 
@@ -514,6 +661,29 @@ class AF3SlurmWidget(QWidget):
                 label.setVisible(visible)
 
             field.setVisible(visible)
+
+    def required_data_fields(self):
+
+        import shlex
+
+        if self.backend.currentData() != "custom":
+            return {"model_dir", "db_dir"}
+
+        command = self.value("custom_command")
+
+        try:
+            tokens = shlex.split(command)
+        except ValueError:
+            tokens = []
+
+        if len(tokens) == 1:
+            # Bare executable uses official AF3 arguments.
+            return {"model_dir", "db_dir"}
+
+        return {
+            key for key in ("model_dir", "db_dir")
+            if "{" + key + "}" in command
+        }
 
     def update_backend_fields(self, *_):
 
@@ -549,6 +719,18 @@ class AF3SlurmWidget(QWidget):
                     key, enabled
                 )
 
+        required = self.required_data_fields()
+
+        for key in ("model_dir", "db_dir"):
+
+            visible = key in required
+
+            self.fields[key].setEnabled(visible)
+
+            self._set_field_row_visible(
+                key, visible
+            )
+
         self._custom_help.setVisible(
             mode == "custom"
         )
@@ -557,6 +739,11 @@ class AF3SlurmWidget(QWidget):
         self.log.appendPlainText(str(message))
 
     def fail(self, message):
+
+        self.operation_status.setText(
+            "Error: " + str(message)
+        )
+
         self.report(f"ERROR: {message}")
 
     def ask(self, title, message):
@@ -585,6 +772,8 @@ class AF3SlurmWidget(QWidget):
         self.callback = callback
         self.worker = OperationWorker(operation, self)
 
+        self.operation_status.setText("Working...")
+
         self.panel.setEnabled(False)
 
         self.worker.finished.connect(self.finished)
@@ -605,6 +794,9 @@ class AF3SlurmWidget(QWidget):
             if worker.error:
                 self.fail(worker.error)
             else:
+                self.operation_status.setText(
+                    "Operation completed."
+                )
                 callback(worker.result)
         except Exception as exc:
             self.fail(str(exc))
@@ -615,6 +807,24 @@ class AF3SlurmWidget(QWidget):
 
         if self.transport is not None:
             self.fail("Disconnect the current session first.")
+            return
+
+        if self.target.currentData() == "current":
+
+            subdir = self.value("subdir")
+
+            def operation():
+
+                require_slurm()
+
+                workspace = LocalWorkspace(subdir)
+
+                LocalAF3Slurm(workspace).resources()
+
+                return workspace
+
+            self.launch(operation, self.connected)
+
             return
 
         try:
@@ -664,12 +874,20 @@ class AF3SlurmWidget(QWidget):
     def connected(self, transport):
 
         self.transport = transport
-        self.controller = RemoteAF3Slurm(transport)
+        current = isinstance(transport, LocalWorkspace)
+
+        self.controller = (
+            LocalAF3Slurm(transport)
+            if current
+            else RemoteAF3Slurm(transport)
+        )
 
         self.receipt = None
 
         self.connection_status.setText(
-            f"Connected: {transport.profile.host}"
+            f"Current HPC: {transport.profile.host}"
+            if current
+            else f"Connected: {transport.profile.host}"
         )
 
         self.fields["remote_root"].setText(
@@ -685,7 +903,15 @@ class AF3SlurmWidget(QWidget):
 
         self.auth.setEnabled(False)
 
-        self.report("SSH/SFTP_CONNECTED")
+        self.target.setEnabled(False)
+
+        self.fields["remote_root"].setReadOnly(True)
+
+        self.report(
+            "CURRENT_HPC_READY"
+            if current
+            else "SSH/SFTP_CONNECTED"
+        )
 
     def disconnect_remote(self):
 
@@ -706,6 +932,9 @@ class AF3SlurmWidget(QWidget):
             self.fields[key].setEnabled(True)
 
         self.auth.setEnabled(True)
+        self.target.setEnabled(True)
+
+        self.fields["remote_root"].setReadOnly(False)
 
         self.fields["password"].setEnabled(
             self.auth.currentData() == "password"
@@ -876,8 +1105,16 @@ class AF3SlurmWidget(QWidget):
             mode=self.backend.currentData(),
             python=self.value("python"),
             script=self.value("script"),
-            model_dir=self.value("model_dir"),
-            db_dir=self.value("db_dir"),
+            model_dir=(
+                self.value("model_dir")
+                if "model_dir" in self.required_data_fields()
+                else ""
+            ),
+            db_dir=(
+                self.value("db_dir")
+                if "db_dir" in self.required_data_fields()
+                else ""
+            ),
             apptainer_command=(
                 self.value("apptainer_command")
                 or "apptainer"
@@ -907,6 +1144,140 @@ class AF3SlurmWidget(QWidget):
             max_concurrent=self.fields["max_concurrent"].value(),
             activation_script=self.value("activation"),
         )
+
+    def prepare_and_submit(self):
+
+        import shlex
+        import tempfile
+
+        if self.busy:
+            return
+
+        controller = self.require_controller()
+
+        if controller is None:
+            return
+
+        if self.bundle is not None or self.receipt is not None:
+
+            self.fail(
+                "An experiment is already prepared. "
+                "Use the advanced controls to continue it, "
+                "or change the experiment name for a new run."
+            )
+
+            return
+
+        try:
+
+            if not self.jobs:
+                raise ValueError(
+                    "Load prediction jobs first."
+                )
+
+            name = self.value("experiment")
+
+            remote_root = controller.bundle_path(name)
+
+            runner = self.runner_config()
+            resources = self.resource_config()
+
+            argv, _ = self.command_preview()
+
+            jobs = deepcopy(self.jobs)
+
+            n_seeds = self.fields["seeds"].value()
+
+            seeds = (
+                list(range(1, n_seeds + 1))
+                if n_seeds > 1 else None
+            )
+
+            templates = (
+                False
+                if self.template_mode.currentData() == "disable"
+                else None
+            )
+
+            if not self.ask(
+                "Confirm AF3 submission",
+                f"Predictions: {len(jobs)}\\n"
+                f"HPC directory: {remote_root}\\n"
+                f"Partition: {resources.partition or 'default'}\\n"
+                f"CPUs: {resources.cpus}\\n"
+                f"Memory: {resources.memory}\\n"
+                f"Walltime: {resources.walltime}\\n"
+                f"GRES: {resources.gres}\\n\\n"
+                f"First AF3 command:\\n{shlex.join(argv)}\\n\\n"
+                "Prepare, verify and submit these jobs?",
+            ):
+                return
+
+            self.fields["remote_root"].setText(
+                remote_root
+            )
+
+            def prepare():
+
+                parent = (
+                    Path.home()
+                    / ".ppigfinder"
+                    / "af3-bundles"
+                )
+
+                parent.mkdir(
+                    parents=True,
+                    exist_ok=True,
+                    mode=0o700,
+                )
+
+                directory = Path(
+                    tempfile.mkdtemp(
+                        prefix="experiment-",
+                        dir=parent,
+                    )
+                )
+
+                return write_af3_slurm_bundle(
+                    jobs,
+                    directory / name,
+                    remote_root,
+                    runner,
+                    resources,
+                    seeds=seeds,
+                    use_templates=templates,
+                )
+
+            def prepared(bundle):
+
+                self.bundle_created(bundle)
+
+                self.launch(
+                    lambda: controller.upload_bundle(
+                        bundle.root, name
+                    ),
+                    staged,
+                )
+
+            def staged(receipt):
+
+                self.bundle_uploaded(receipt)
+
+                # submit() validates the bundle, checks Slurm
+                # and acquires the existing submission lock.
+
+                self.launch(
+                    lambda: controller.submit(
+                        receipt,
+                        confirm=True,
+                    ),
+                    self.submitted,
+                )
+
+            self.launch(prepare, prepared)
+
+        except Exception as exc:
+            self.fail(str(exc))
 
     def export_bundle(self):
 
@@ -1078,6 +1449,10 @@ class AF3SlurmWidget(QWidget):
         self.fields["job_id"].setText(job_id)
 
         self.report(f"SLURM_JOB_ID={job_id}")
+
+        self.operation_status.setText(
+            f"Submitted to Slurm: job {job_id}"
+        )
 
     def refresh_status(self):
 
@@ -1368,6 +1743,7 @@ class AF3SlurmWidget(QWidget):
             if isinstance(field, QSpinBox):
                 execution["fields"][key] = field.value()
 
+        state["execution_target"] = self.target.currentData()
         state["af3_execution"] = execution
 
         return state
@@ -1383,6 +1759,14 @@ class AF3SlurmWidget(QWidget):
 
         if not isinstance(state, dict):
             raise ValueError("Invalid HPC project configuration")
+
+        target_index = self.target.findData(
+            state.get("execution_target", "remote")
+        )
+
+        self.target.setCurrentIndex(
+            target_index if target_index >= 0 else 0
+        )
 
         self._restore_connection_project_state(state)
 

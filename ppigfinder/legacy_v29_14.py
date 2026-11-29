@@ -8260,9 +8260,9 @@ class ppigFinderApp(QMainWindow):
 
             "alphafold": ("AlphaFold", "Job builder"),
             "af": ("AlphaFold", "Job builder"),
-            "submitaf3": ("AlphaFold", "Submit AF3"),
-            "submitaf3viaserver": ("AlphaFold", "Submit AF3"),
-            "af3server": ("AlphaFold", "Submit AF3"),
+            "submitaf3": ("AlphaFold", "Run AlphaFold 3"),
+            "submitaf3viaserver": ("AlphaFold", "Run AlphaFold 3"),
+            "af3server": ("AlphaFold", "Run AlphaFold 3"),
             "interactionresults": ("AlphaFold", "AF3 results"),
             "results": ("AlphaFold", "AF3 results"),
             "af3tableresults": ("AlphaFold", "AF3 results"),

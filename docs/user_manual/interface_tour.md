@@ -23,13 +23,13 @@ dedicated menus:
 | Genome | Genome overview |
 | Sequence | BLAST query, BLAST results, DNA and protein |
 | Annotation | Domains, neighborhood and HMM |
-| AlphaFold | Job builder, Submit AF3, AF3 results and execution tools |
+| AlphaFold | Job builder, Run AlphaFold 3, AF3 results and execution tools |
 | PPI | Genomic interaction map and PPI analysis |
 
 The AlphaFold Job builder includes expandable interaction
 mode help and a collapsible custom complex builder.
 
-The Submit AF3 panel displays backend-specific fields
+The Run AlphaFold 3 panel displays backend-specific fields
 according to the selected execution environment.
 
 The Right panel selector and adjustable panel dimensions
