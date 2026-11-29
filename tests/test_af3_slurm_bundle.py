@@ -46,6 +46,12 @@ class AF3SlurmBundleTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.bundle = self.root / "experiment"
 
+        self.remote_root = (
+            "/home/testuser/experiment"
+            if os.name == "nt"
+            else str(self.bundle)
+        )
+
         self.script = self.root / "run_alphafold.py"
 
         self.script.write_text(
@@ -80,10 +86,26 @@ Path(a.output_dir, "mock_result.json").write_text(
 
         self.runner = AF3RunnerConfig(
             mode="official",
-            python=sys.executable,
-            script=str(self.script),
-            model_dir=str(self.root / "models"),
-            db_dir=str(self.root / "databases"),
+            python=(
+                "/usr/bin/python3"
+                if os.name == "nt"
+                else sys.executable
+            ),
+            script=(
+                "/opt/af3/run_alphafold.py"
+                if os.name == "nt"
+                else str(self.script)
+            ),
+            model_dir=(
+                "/data/models"
+                if os.name == "nt"
+                else str(self.root / "models")
+            ),
+            db_dir=(
+                "/data/databases"
+                if os.name == "nt"
+                else str(self.root / "databases")
+            ),
         )
 
         self.resources = AF3SlurmConfig(
@@ -106,7 +128,7 @@ Path(a.output_dir, "mock_result.json").write_text(
         return write_af3_slurm_bundle(
             jobs,
             self.bundle,
-            str(self.bundle),
+            self.remote_root,
             self.runner,
             replace(self.resources, **changes),
         )
@@ -184,6 +206,10 @@ Path(a.output_dir, "mock_result.json").write_text(
             self.assertEqual(payload["dialect"], "alphafold3")
             self.assertEqual(payload["modelSeeds"], [1])
 
+    @unittest.skipUnless(
+        os.name == "posix",
+        "Requires native POSIX shell execution",
+    )
     def test_shell_syntax_and_integrity(self):
 
         self.build()
@@ -201,6 +227,10 @@ Path(a.output_dir, "mock_result.json").write_text(
             capture_output=True,
         )
 
+    @unittest.skipUnless(
+        os.name == "posix",
+        "Requires native POSIX shell execution",
+    )
     def test_execute_mock_array(self):
 
         self.build()
@@ -224,6 +254,10 @@ Path(a.output_dir, "mock_result.json").write_text(
             5,
         )
 
+    @unittest.skipUnless(
+        os.name == "posix",
+        "Requires native POSIX shell execution",
+    )
     def test_failure_does_not_skip_remaining_jobs(self):
 
         failed = make_job(0)
@@ -247,6 +281,10 @@ Path(a.output_dir, "mock_result.json").write_text(
             ).is_file()
         )
 
+    @unittest.skipUnless(
+        os.name == "posix",
+        "Requires native POSIX shell execution",
+    )
     def test_existing_outputs_not_overwritten(self):
 
         self.build(jobs=[make_job(0)])
@@ -261,6 +299,10 @@ Path(a.output_dir, "mock_result.json").write_text(
             0,
         )
 
+    @unittest.skipUnless(
+        os.name == "posix",
+        "Requires native POSIX shell execution",
+    )
     def test_submit_requires_explicit_action(self):
 
         self.build()

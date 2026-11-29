@@ -1,5 +1,6 @@
 import json
 import subprocess
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -49,6 +50,10 @@ class CustomBundleTests(unittest.TestCase):
             max_concurrent=1,
         )
 
+    @unittest.skipUnless(
+        os.name == "posix",
+        "Requires native POSIX shell execution",
+    )
     def test_custom_wrapper_execution(self):
 
         with tempfile.TemporaryDirectory() as temp:
@@ -186,7 +191,7 @@ output.mkdir(parents=True, exist_ok=True)
             bundle = write_af3_slurm_bundle(
                 [native_job("protein_A_B")],
                 root,
-                str(root),
+                "/home/testuser/experiment",
                 runner,
                 self.resources(),
             )

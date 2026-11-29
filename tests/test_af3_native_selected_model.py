@@ -76,8 +76,10 @@ def test_selected_ranking(native_job):
     assert row["iptm"] == 0.22
     assert row["cp_iptm"] == 0.22
 
-    assert row["model_file"].endswith(
-        "/prediction_model.cif"
+    from pathlib import Path
+
+    assert Path(row["model_file"]).name == (
+        "prediction_model.cif"
     )
 
 

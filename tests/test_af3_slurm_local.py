@@ -1,7 +1,13 @@
+import os
 from pathlib import Path
 import subprocess
 
 import pytest
+
+pytestmark = pytest.mark.skipif(
+    os.name != "posix",
+    reason="Current HPC requires native POSIX/Slurm",
+)
 
 from ppigfinder.integrations.remote.af3_slurm_local import (
     LocalWorkspace,

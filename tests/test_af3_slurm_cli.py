@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -20,6 +21,10 @@ from ppigfinder.integrations.remote.af3_slurm_local import (
 
 @pytest.fixture
 def controller(tmp_path):
+
+    if os.name != "posix":
+        pytest.skip("Local Slurm controller requires POSIX")
+
 
     workspace = LocalWorkspace(
         "hpc-workspace",

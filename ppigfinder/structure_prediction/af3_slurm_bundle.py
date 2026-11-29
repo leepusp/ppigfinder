@@ -152,7 +152,7 @@ def _reject_external_references(value) -> None:
 
 
 def _write_text(path: Path, content: str) -> None:
-    path.write_text(content, encoding="utf-8")
+    path.write_text(content, encoding="utf-8", newline="\n")
 
 
 def _write_script(path: Path, lines: list[str]) -> None:
