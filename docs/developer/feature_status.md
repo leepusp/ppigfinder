@@ -116,8 +116,8 @@ The terminal interface is available through
 The [execution guide](../user_manual/hpc_submission.md)
 documents an optional `slurm` shell function for both targets.
 
-Current HPC completion and manual GUI usability remain
-separate validation gates.
+Current HPC end-to-end execution has passed.
+Complete manual GUI usability remains a separate validation gate.
 
 PBS and LSF execution are not established as supported.
 AlphaFold Server remains a separate manual workflow. See the
@@ -137,8 +137,53 @@ a completed Slurm experiment.
 - Sequential and parallel modular parsing agree.
 - Graphical lazy and full parsing validated.
 - Full PAE matrix loading validated.
-- 147 regression tests and 19 subtests passed.
+- 148 regression tests and 19 subtests passed.
 
 The native AF3 summary and full PAE matrix may contain
 different numerical precision. Their respective metrics
 are retained without changing classification criteria.
+
+
+## v2.10.0 final validation
+
+Both Remote HPC and Current HPC completed real AlphaFold 3
+inference on a configured Slurm cluster with exit code 0:0.
+
+Both experiments passed bundle recovery, checksum-verified
+result retrieval and scientific result parsing.
+
+| Metric | Remote HPC | Current HPC |
+|---|---:|---:|
+| Result files | 25 | 25 |
+| Slurm logs | 2 | 2 |
+| Independent predictions | 1 | 1 |
+| Diffusion samples | 5 | 5 |
+| pTM | 0.58 | 0.58 |
+| ipTM | 0.22 | 0.22 |
+| Chain-pair ipTM | 0.22 | 0.22 |
+| Ranking score | 0.2953849119391988 | 0.2953849119391988 |
+
+The selected-model ranking score agrees with the maximum
+native AF3 ranking CSV value.
+
+These experiments establish technical workflow consistency,
+not biological evidence of protein interaction.
+
+### Cross-platform regression coverage
+
+| Platform | Passed | Skipped | Subtests |
+|---|---:|---:|---:|
+| Linux | 148 | 0 | 19 |
+| macOS | 148 | 0 | 19 |
+| Windows | 131 | 17 | 19 |
+
+Windows exclusions concern native POSIX execution and
+POSIX-specific SSH mechanisms. Portable bundle generation
+and applicable scientific tests remain enabled.
+
+Clean wheel installation, graphical initialization,
+scientific parsing and real remote CLI communication
+passed on Linux/WSL with Python 3.13.
+
+Full manual GUI usability and compatibility with arbitrary
+HPC installations remain outside this validation scope.

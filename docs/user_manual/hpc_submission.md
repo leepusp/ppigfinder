@@ -278,6 +278,8 @@ previously recorded job ID and submission-attempt state.
 
 ### Retrieve completed results
 
+Confirm successful job completion and exit code 0:0 before downloading final results. Downloads during execution may contain incomplete files.
+
 After successful job completion:
 
 ~~~bash
@@ -360,15 +362,13 @@ the selected structure, confidence data and ranking scores.
 
 Current HPC execution without SSH has also passed real
 resource discovery, bundle staging, integrity verification,
-scheduler validation, submission and experiment recovery.
+scheduler validation, submission, successful inference, experiment recovery and scientific result import.
 
-The automated regression suite passed 147 tests and
+The automated regression suite passed 148 tests and
 19 subtests, including seven dedicated CLI regression tests.
 
 The simplified graphical submission path has automated
-Qt regression coverage. Complete manual usability testing,
-final completion of the
-Current HPC validation experiment remain separate gates.
+Qt regression coverage. Complete manual GUI usability testing remains a separate gate.
 
 Validation on one cluster does not establish compatibility
 with every scheduler, runtime or authentication mechanism.

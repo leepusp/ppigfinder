@@ -1,6 +1,6 @@
 # Changelog
 
-## v2.10.0 — Release preparation
+## v2.10.0 — 2026-11-29
 
 ### AlphaFold 3 execution
 
@@ -35,9 +35,12 @@
 
 ### Validation
 
-- 147 automated regression tests and 19 subtests passed.
+- 148 automated regression tests and 19 subtests passed.
 - Real remote Slurm submission, inference and result retrieval passed.
-- Real Current HPC submission and recovery passed.
+- Real Current HPC submission, inference, recovery and result import passed.
+- Cross-platform CI passed on Linux, macOS and Windows.
+- Portable Slurm bundles use Unix LF line endings.
+- Clean Python 3.13 wheel installation and GUI initialization passed.
 - Full manual GUI usability and cross-platform installation
   coverage remain separate validation tasks.
 

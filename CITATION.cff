@@ -5,7 +5,7 @@ type: software
 version: "2.10.0"
 license: MIT
 repository-code: "https://github.com/leepusp/ppigfinder"
-date-released: 2026-08-16
+date-released: 2026-11-29
 authors:
   - given-names: "Gabriel Umaji"
     family-names: "Oka"
