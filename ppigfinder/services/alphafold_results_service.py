@@ -21,21 +21,37 @@ class AlphaFoldResultsService:
     def parse_directory(self, path: str | Path) -> dict:
         return parse_af3_result_directory(path)
 
-    def parse_root_sequential(self, root: str | Path) -> list[dict]:
-        return parse_af3_results_root(root)
+    def parse_root_sequential(
+        self,
+        root: str | Path,
+        *,
+        include_samples: bool = False,
+    ) -> list[dict]:
+        return parse_af3_results_root(
+            root,
+            include_samples=include_samples,
+        )
 
     def parse_root_parallel(
         self,
         root: str | Path,
         workers: int | None = None,
         cache_dir: str | Path | None = None,
+        *,
+        include_samples: bool = False,
     ) -> list[dict]:
         root = Path(root)
 
-        candidates = find_af3_job_dirs(root)
+        candidates = find_af3_job_dirs(
+            root,
+            include_samples=include_samples,
+        )
 
         if not candidates:
-            return parse_af3_results_root(root)
+            return parse_af3_results_root(
+                root,
+                include_samples=include_samples,
+            )
 
         return load_directories_parallel(
             candidates,

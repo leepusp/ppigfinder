@@ -116,9 +116,29 @@ The terminal interface is available through
 The [execution guide](../user_manual/hpc_submission.md)
 documents an optional `slurm` shell function for both targets.
 
-Current HPC completion, manual GUI usability and scientific
-result import remain separate validation gates.
+Current HPC completion and manual GUI usability remain
+separate validation gates.
 
 PBS and LSF execution are not established as supported.
 AlphaFold Server remains a separate manual workflow. See the
 [remote connections guide](../user_manual/remote_connections.md).
+
+
+## Native AF3 result validation
+
+The modular parser and graphical analysis backend have
+been validated against real AF3 outputs retrieved from
+a completed Slurm experiment.
+
+- One primary record per native AF3 prediction.
+- Individual diffusion samples remain accessible.
+- Full-precision ranking score from ranking_scores.csv.
+- Consistent selected-model pTM, ipTM and chain-pair ipTM.
+- Sequential and parallel modular parsing agree.
+- Graphical lazy and full parsing validated.
+- Full PAE matrix loading validated.
+- 147 regression tests and 19 subtests passed.
+
+The native AF3 summary and full PAE matrix may contain
+different numerical precision. Their respective metrics
+are retained without changing classification criteria.

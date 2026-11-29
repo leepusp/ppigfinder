@@ -14,8 +14,12 @@ from pathlib import Path
 from typing import Any
 import csv
 import json
+import math
 
-from ppigfinder.alphafold.result_loader import find_af3_job_dirs
+from ppigfinder.alphafold.result_loader import (
+    find_af3_job_dirs,
+    is_native_af3_job_root,
+)
 from ppigfinder.alphafold.metrics import (
     InteractionMetrics,
     contact_percent_from_pae,
@@ -69,11 +73,51 @@ def _read_first_csv_row(path: Path) -> dict[str, str]:
     return {}
 
 
+def _read_best_ranking_csv_row(path: Path) -> dict[str, str]:
+    """Read the highest finite native AF3 ranking score."""
+
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+
+    valid = []
+
+    for row in rows:
+        try:
+            score = float(row["ranking_score"])
+        except (KeyError, TypeError, ValueError):
+            continue
+
+        if math.isfinite(score):
+            valid.append((score, row))
+
+    if not valid:
+        raise ValueError("No valid AF3 ranking scores")
+
+    return dict(max(valid, key=lambda item: item[0])[1])
+
+
 def _find_first(root: Path, patterns: list[str], *, exclude: Path | None = None) -> Path | None:
     for pattern in patterns:
-        matches = sorted(path for path in root.rglob(pattern) if path.is_file() and path != exclude)
+        matches = sorted(
+            path for path in root.glob(pattern)
+            if path.is_file() and path != exclude
+        )
         if matches:
             return matches[0]
+
+    # A complete native result must not mix selected-model
+    # files with files belonging to individual samples.
+    if is_native_af3_job_root(root):
+        return None
+
+    for pattern in patterns:
+        matches = sorted(
+            path for path in root.rglob(pattern)
+            if path.is_file() and path != exclude
+        )
+        if matches:
+            return matches[0]
+
     return None
 
 
@@ -277,7 +321,16 @@ def parse_af3_result_directory(path: str | Path) -> dict:
 
     if ranking_file:
         try:
-            ranking_data = _read_first_csv_row(ranking_file)
+            if (
+                ranking_file.name == "ranking_scores.csv"
+                and ranking_file.parent == root
+                and is_native_af3_job_root(root)
+            ):
+                ranking_data = _read_best_ranking_csv_row(
+                    ranking_file
+                )
+            else:
+                ranking_data = _read_first_csv_row(ranking_file)
         except Exception as exc:
             notes.append(f"Could not read ranking CSV: {exc}")
 
@@ -308,7 +361,11 @@ def parse_af3_result_directory(path: str | Path) -> dict:
     return result.to_dict()
 
 
-def parse_af3_results_root(root: str | Path) -> list[dict]:
+def parse_af3_results_root(
+    root: str | Path,
+    *,
+    include_samples: bool = False,
+) -> list[dict]:
     """
     Parse all candidate result directories below a root directory.
     """
@@ -317,4 +374,10 @@ def parse_af3_results_root(root: str | Path) -> list[dict]:
     if not root.exists():
         raise FileNotFoundError(f"AF3 results root not found: {root}")
 
-    return [parse_af3_result_directory(path) for path in find_af3_job_dirs(root)]
+    return [
+        parse_af3_result_directory(path)
+        for path in find_af3_job_dirs(
+            root,
+            include_samples=include_samples,
+        )
+    ]

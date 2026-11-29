@@ -10,12 +10,39 @@ from __future__ import annotations
 
 from pathlib import Path
 from fnmatch import fnmatchcase
+import re
 
 from ppigfinder.infrastructure.cache import JsonCache, directory_signature
 from ppigfinder.infrastructure.parallel import parallel_map
 
 
-def find_af3_job_dirs(root: str | Path) -> list[Path]:
+def is_native_af3_job_root(path: str | Path) -> bool:
+    """Identify a native AF3 output with its selected model and ranking."""
+
+    root = Path(path)
+
+    if not (root / "ranking_scores.csv").is_file():
+        return False
+
+    for summary in root.glob("*summary_confidences.json"):
+        if not summary.is_file():
+            continue
+
+        prefix = summary.name.removesuffix(
+            "summary_confidences.json"
+        )
+
+        if (root / (prefix + "model.cif")).is_file():
+            return True
+
+    return False
+
+
+def find_af3_job_dirs(
+    root: str | Path,
+    *,
+    include_samples: bool = False,
+) -> list[Path]:
     """
     Return candidate AF3 job directories.
 
@@ -36,6 +63,17 @@ def find_af3_job_dirs(root: str | Path) -> list[Path]:
         try:
             names = [item.name for item in path.iterdir() if item.is_file()]
         except OSError:
+            continue
+
+        if (
+            not include_samples
+            and path != root
+            and re.fullmatch(
+                r"seed-[0-9]+_sample-[0-9]+",
+                path.name,
+            )
+            and is_native_af3_job_root(path.parent)
+        ):
             continue
 
         if any(fnmatchcase(name, pattern) for name in names for pattern in patterns):
@@ -72,7 +110,7 @@ def load_directories_parallel(
 
     def parse_with_cache(path: Path):
         signature = cached_directory_signature(path)
-        key = f"af3-result:{path}:{signature}"
+        key = f"af3-result:v2:{path}:{signature}"
 
         cached = cache.get_value(key)
         if cached is not None:

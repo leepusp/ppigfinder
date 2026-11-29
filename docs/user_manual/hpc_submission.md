@@ -362,16 +362,49 @@ Current HPC execution without SSH has also passed real
 resource discovery, bundle staging, integrity verification,
 scheduler validation, submission and experiment recovery.
 
-The automated regression suite passed 140 tests and
+The automated regression suite passed 147 tests and
 19 subtests, including seven dedicated CLI regression tests.
 
 The simplified graphical submission path has automated
 Qt regression coverage. Complete manual usability testing,
-scientific result import and final completion of the
+final completion of the
 Current HPC validation experiment remain separate gates.
 
 Validation on one cluster does not establish compatibility
 with every scheduler, runtime or authentication mechanism.
+
+## AF3 result interpretation
+
+Native AF3 predictions are imported as one primary record
+per prediction. Individual diffusion samples are preserved
+for detailed analysis.
+
+The selected-model ranking score is read at full precision
+from the native ranking CSV.
+
+The modular parser supports optional sample-level analysis
+through the Python API:
+
+~~~python
+from ppigfinder.services.alphafold_results_service import (
+    AlphaFoldResultsService,
+)
+
+service = AlphaFoldResultsService()
+
+jobs = service.parse_root_sequential("results")
+
+all_models = service.parse_root_sequential(
+    "results",
+    include_samples=True,
+)
+~~~
+
+The default mode avoids counting samples as independent
+protein interaction predictions.
+
+The modular parser and graphical lazy/full analysis backend
+have been validated using real AlphaFold 3 results.
 
 ## Related documentation
 

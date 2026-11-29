@@ -19395,6 +19395,31 @@ complexes that share the same architectural pattern.
             except OSError:
                 pass
 
+        # Native AF3 promotes its highest-ranked sample to
+        # the job root. Preserve the full-precision CSV score.
+        from ppigfinder.alphafold.result_loader import (
+            is_native_af3_job_root,
+        )
+        from math import isfinite as _ranking_isfinite
+
+        if (
+            is_native_af3_job_root(job_dir)
+            and ranking_csv
+            and Path(ranking_csv).parent == job_dir
+            and Path(ranking_csv).name == 'ranking_scores.csv'
+            and model_cif
+            and Path(model_cif).parent == job_dir
+            and Path(sum_path).parent == job_dir
+        ):
+            valid_scores = [
+                row['ranking_score']
+                for row in ranking_samples
+                if _ranking_isfinite(row['ranking_score'])
+            ]
+
+            if valid_scores:
+                ranking_score = max(valid_scores)
+
         # ── Motif detection (v1.16) ─────────────────────────────
         # Build a preliminary result dict so _af3a_detect_motifs can
         # use the standard accessors. Detection runs once at parse time
