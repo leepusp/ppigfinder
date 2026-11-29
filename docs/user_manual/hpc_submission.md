@@ -153,9 +153,26 @@ The backend command builders, input normalization,
 bundle generation, remote-operation logic and GUI configuration
 have automated test coverage.
 
-Full graphical SSH/SFTP submission and result-import
-validation remain in progress. Successful manual execution
-does not establish complete end-to-end GUI validation.
+Real remote submission has also been validated from a
+Linux/WSL desktop using the graphical submission component.
+
+The validation covered:
+
+- Password authentication through OpenSSH.
+- SSH multiplexing and SFTP connectivity.
+- Slurm resource discovery.
+- Native AF3 input preparation.
+- Checksum-verified bundle transfer.
+- Slurm script validation.
+- Actual array submission and job-ID retrieval.
+- Queue and accounting status retrieval.
+- AF3 initialization and MSA searches inside the allocation.
+
+The final completion, integrated result download and
+scientific result import are evaluated separately.
+
+This validation does not imply compatibility with every
+cluster, authentication mechanism or container runtime.
 
 ## Generic Slurm process (advanced users)
 

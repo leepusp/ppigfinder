@@ -5,8 +5,15 @@ manual export and local result analysis **do not require a remote connection**.
 
 The Remote Connections adapter lets users store **non-secret** host profiles,
 test an SSH/SFTP session, upload one native AF3 JSON with SHA-256 readback,
-and download a single file with checksum verification. It does **not** run AF3,
-submit Slurm/PBS/LSF jobs, search remote directories or monitor a scheduler.
+and download a single file with checksum verification. This standalone connection dialog does not submit
+prediction jobs.
+
+For remote AF3 execution, use **AlphaFold → Submit AF3**.
+The dedicated workflow supports Slurm resource discovery,
+verified bundle transfer, validation, submission, monitoring,
+cancellation, recovery and result download.
+
+See the [Slurm submission guide](hpc_submission.md).
 
 ## Prerequisites
 
@@ -38,7 +45,8 @@ Click **Upload AF3 JSON + preview** and select a validated **native** AF3 JSON
 file under the profile's `remote_subdir/inputs/` and reads it back to verify the
 full SHA-256 checksum. The preview displays the associated wrapper command.
 **This preview is not a submit button**. Never execute it on an HPC login node;
-use an approved compute allocation or, when implemented, a scheduler adapter.
+use an approved compute allocation or the dedicated
+Submit AF3 workflow.
 
 **Download one result file** accepts a relative path inside the dedicated
 project directory (e.g. `results/run1/summary_confidences.json`). It refuses
@@ -102,17 +110,45 @@ only the profile name, host alias, optional username/port, private workspace and
 wrapper executable. Passwords, private keys and tokens **cannot** be included
 in the saved schema. No settings are saved in the repository.
 
-SSH client identity settings can be supplied by `~/.ssh/config`; the current
-adapter supports ordinary `HostName`, `User`, `Port`, and `IdentityFile`.
-Unrecognized jump-host settings are rejected rather than silently ignored.
+SSH client identity settings can be supplied by `~/.ssh/config`.
+The OpenSSH transport delegates SSH configuration and
+authentication to the system client.
 
-## What is still outside this release
+The Paramiko fallback has more limited SSH configuration
+support. Complex authentication and jump-host configurations
+must be validated for the selected transport.
 
-- Remote job submission, cancellation, Slurm/PBS/LSF autodetection and retry.
-- Live job logs, automated monitoring and directory tree synchronization.
-- Multi-hop SSH through ProxyJump/ProxyCommand.
-- Automated AlphaFold Server submission.
+## OpenSSH authentication and troubleshooting
 
-These capabilities require separate backends with explicit permissions and
-end-to-end validation. They must remain optional and must not affect scientific
-functions on computers without SSH or HPC access.
+On Linux, WSL and macOS, the Submit AF3 workflow can use
+the system OpenSSH client and existing SSH configuration.
+
+Before connecting, verify standard SSH access and the
+server fingerprint using the terminal. Unknown or changed
+host keys must not be accepted without verification.
+
+Password authentication uses a temporary in-memory
+authentication bridge. Passwords are not saved in projects.
+
+If SFTP negotiation fails, verify SSH authentication,
+the SFTP subsystem and connection multiplexing.
+
+The SSH master must use ControlMaster=yes without adding
+the redundant -M option, which can enable interactive
+confirmation mode and prevent non-interactive SFTP channels.
+
+This multiplexing issue was corrected and real remote
+Slurm submission was subsequently validated.
+
+## Current limitations
+
+- PBS and LSF execution are not validated.
+- Complex authentication and multi-hop configurations
+  require environment-specific verification.
+- Automatic retry of ambiguous submissions is avoided
+  to prevent duplicate jobs.
+- Automated AlphaFold Server submission is not implemented.
+- Integrated result retrieval and scientific import
+  require separate end-to-end validation.
+
+Remote execution remains optional.

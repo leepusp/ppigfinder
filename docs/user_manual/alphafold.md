@@ -47,7 +47,27 @@ PPI candidates
   → parsing and confidence summaries
 ```
 
-The structural Slurm script currently calls an `af3` wrapper inside a Slurm allocation, typically using `--executor local` to avoid nested submissions. **These scripts must be reviewed against your actual cluster policy before production execution.**
+Open **AlphaFold → Submit AF3** to configure an existing
+AF3 installation using one of four execution backends:
+
+- Official Python.
+- Apptainer or Singularity.
+- Docker.
+- Custom command.
+
+The custom command can represent either an executable
+accepting official AF3 arguments or a complete command
+template matching the site's installed wrapper.
+
+The execution command must run within the assigned
+Slurm allocation without submitting nested jobs.
+
+The remote submission workflow has been validated on
+a real Slurm cluster. AF3 itself, model parameters
+and reference databases remain external prerequisites.
+
+**Review resource requests and execution commands against
+the actual cluster policy before production execution.**
 
 For details, see [execution targets](hpc_submission.md) and [implementation status](../developer/feature_status.md).
 

@@ -80,11 +80,24 @@ recovery and result download.
 The native protein-only AF3 workflow supports official Python,
 Apptainer/Singularity, Docker and configurable custom commands.
 
-**Validation boundary:** a real generated Slurm bundle has
-completed AF3 inference successfully. Automated tests cover
-the new integration components and GUI configuration.
-Full end-to-end graphical SSH/SFTP submission and result
-import remain under validation.
+**Validation evidence (29 November 2026):**
+
+- A manually transferred ppigfinder-generated Slurm bundle
+  completed real AlphaFold 3 inference.
+- A subsequent remote experiment was submitted successfully
+  through the AF3SlurmWidget methods from a WSL desktop.
+- SSH/SFTP authentication, resource discovery, checksums,
+  scheduler validation, submission and status retrieval passed.
+- The remote AF3 process initialized and began MSA searches
+  within its assigned Slurm allocation.
+- The regression suite passed 123 tests and 19 subtests.
+
+The integration test automated GUI field configuration and
+directory selection while using the actual remote-operation
+methods.
+
+Completion of the integrated experiment, result retrieval
+and scientific import remain separate validation gates.
 
 PBS and LSF execution are not established as supported.
 AlphaFold Server remains a separate manual workflow. See the

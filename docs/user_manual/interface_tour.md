@@ -13,6 +13,28 @@ The imported ppigfinder application is a Python/PyQt desktop program. This page 
 | ORF table | Filter and select predicted ORFs, sequence details and annotation records. |
 | Analysis tabs | Inspect genome, BLAST, HMM, AlphaFold jobs, results and other views, depending on version. |
 
+## Current scientific navigation
+
+The desktop application groups scientific views into
+dedicated menus:
+
+| Menu | Available views |
+|---|---|
+| Genome | Genome overview |
+| Sequence | BLAST query, BLAST results, DNA and protein |
+| Annotation | Domains, neighborhood and HMM |
+| AlphaFold | Job builder, Submit AF3, AF3 results and execution tools |
+| PPI | Genomic interaction map and PPI analysis |
+
+The AlphaFold Job builder includes expandable interaction
+mode help and a collapsible custom complex builder.
+
+The Submit AF3 panel displays backend-specific fields
+according to the selected execution environment.
+
+The Right panel selector and adjustable panel dimensions
+remain available.
+
 ## Earlier screenshots (v2.2)
 
 ### Startup and backend indicators

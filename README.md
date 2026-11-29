@@ -23,7 +23,12 @@ ppigfinder is a desktop application for exploring bacterial genomes and prioriti
 - Load genomes and predict open reading frames (ORFs).
 - Annotate proteins with BLAST+ and HMMER and inspect genomic neighborhoods.
 - Build protein pairs and complexes, export AlphaFold Server or native AlphaFold 3 inputs, and import structural results.
-- Transfer files over SFTP and manage jobs from a configured Slurm host.
+- Transfer AF3 bundles with checksum verification, submit
+  jobs remotely to Slurm and monitor their status.
+- Remote AF3 submission has been validated on a real HPC
+  cluster from a WSL desktop. See the
+  [execution guide](docs/user_manual/hpc_submission.md)
+  for prerequisites and current validation boundaries.
 
 Genome analysis and input preparation run locally. Structural inference needs a configured prediction engine and its data.
 

@@ -182,7 +182,7 @@ The 2026 [ppigfinder preprint](https://doi.org/10.64898/2026.08.23.746524) descr
 
 - Source installation on each OS must be tested on fresh machines.
 - The current desktop launcher still imports a large legacy GUI module; the ongoing modularization should not be presented as complete.
-- Graphical SSH/Slurm integration is implemented. End-to-end GUI submission and import validation remain in progress; PBS/LSF execution is not validated.
+- Graphical SSH/Slurm submission and monitoring have been validated on a real HPC system. Integrated result retrieval and scientific import remain under validation; PBS/LSF execution is not validated.
 - Native AF3 input writing is initially protein-only.
 - Historical screenshots show v2.2; current-version screenshots should be added separately after capture and verification.
 - Structural predictions identify **candidates for validation** rather than proving biochemical interaction.
