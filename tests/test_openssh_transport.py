@@ -101,7 +101,9 @@ class OpenSSHTests(unittest.TestCase):
                 self.assertIn("StrictHostKeyChecking=yes", auth_argv)
                 self.assertIn("PubkeyAuthentication=no", auth_argv)
                 self.assertIn("PreferredAuthentications=password,keyboard-interactive", auth_argv)
-                self.assertIn("-M", auth_argv)
+                # ControlMaster=yes must not be combined with -M.
+                self.assertNotIn("-M", auth_argv)
+                self.assertIn("ControlMaster=yes", auth_argv)
                 self.assertNotIn("NOT_STORED", repr(calls))
                 subsystem_argv = popen.call_args.args[0]
                 self.assertIn("-s", subsystem_argv)

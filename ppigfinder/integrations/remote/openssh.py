@@ -198,7 +198,7 @@ class OpenSSHTransport(SSHTransport):
                      "-o", "NumberOfPasswordPrompts=1", "-o", "BatchMode=no"]
         else:
             argv += ["-o", "BatchMode=yes"]
-        argv += ["-f", "-N", "-M"] + self._target_args()
+        argv += ["-f", "-N"] + self._target_args()
         env = dict(os.environ)
         env.pop("PPIGFINDER_SSH_ASKPASS_SOCKET", None)
         env.pop("SSH_ASKPASS_REQUIRE", None)
