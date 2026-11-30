@@ -75,6 +75,12 @@ A project-oriented desktop application for ORF prediction, functional annotation
 
 *Screenshots reproduced from the supplied **v2.2 user guide**. Navigation and controls may differ in the imported v2.9.14 code.*
 
+## Publication and software citation
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24683166.svg)](https://doi.org/10.5281/zenodo.24683166)
+
+Version 2.10.0 is archived on Zenodo at [10.5281/zenodo.24683167](https://doi.org/10.5281/zenodo.24683167). See [Publication](publication.md) for citation details.
+
 ## A peer-reviewed article is not required to use the tool
 
 The ppigfinder proof of concept is described in a 2026 bioRxiv preprint by Oka, Adan, Calomeno and de Souza. Its *Xanthomonas citri* VirD4 example illustrates candidate prioritization; the structural predictions are evidence to interpret, **not automatic experimental confirmation of PPIs**.

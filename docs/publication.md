@@ -10,6 +10,14 @@ The preprint describes a *Xanthomonas citri* pv. citri strain 306 case study wit
 
 Use the GitHub repository's [CITATION.cff](https://github.com/leepusp/ppigfinder/blob/main/CITATION.cff) when citing the software distribution itself. The preprint author list and software CFF metadata are not necessarily identical; cite the appropriate source for the intended purpose.
 
+### Archived software v2.10.0
+
+**Oka, G. U., Adan, C., Calomeno, C. V. A. Q., Farah, C. S., & de Souza, R. F. (2026).** *ppigFinder: Protein–Protein Interaction Genomic Finder* (Version 2.10.0) [Computer software]. Zenodo. [10.5281/zenodo.24683167](https://doi.org/10.5281/zenodo.24683167).
+
+- Version DOI: [10.5281/zenodo.24683167](https://doi.org/10.5281/zenodo.24683167).
+- Concept DOI: [10.5281/zenodo.24683166](https://doi.org/10.5281/zenodo.24683166).
+- [Official GitHub release](https://github.com/leepusp/ppigfinder/releases/tag/v2.10.0).
+
 ## Reproducible analyses
 
 Archive input sequence accession and hashes, ORF-calling versions/parameters, homology profile/database versions, PPI candidate selection rules, JSON dialect and runner version, model seeds, reference protein lengths, confidence scoring definitions and any postprocessing scripts.

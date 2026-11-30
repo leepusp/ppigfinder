@@ -10,6 +10,8 @@
 [![Documentation](https://img.shields.io/badge/docs-MkDocs-4257ad.svg)](https://leepusp.github.io/ppigfinder/)
 [![bioRxiv preprint](https://img.shields.io/badge/bioRxiv-preprint-b31b1b.svg)](https://doi.org/10.64898/2026.08.23.746524)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24683166.svg)](https://doi.org/10.5281/zenodo.24683166)
+
 [Install](#install) · [Screenshots](#interface-gallery) · [Manual](https://leepusp.github.io/ppigfinder/)
 
 ![Workflow from genome import and ORF prediction to structural results](docs/assets/figures/pipeline.svg)
@@ -51,6 +53,15 @@ Screenshots from the v2.2 user guide. See the [interface tour](docs/user_manual/
 
 ## Install
 
+**Official release v2.10.0:** activate an isolated Python 3.11+ environment and run:
+
+```bash
+python -m pip install "ppigfinder[gui,recommended] @ https://github.com/leepusp/ppigfinder/releases/download/v2.10.0/ppigfinder-2.10.0-py3-none-any.whl"
+ppigfinder
+```
+
+[Release files and checksums](https://github.com/leepusp/ppigfinder/releases/tag/v2.10.0).
+
 **Conda or Mamba** (run from a source checkout):
 
 ```bash
@@ -71,4 +82,4 @@ Replace `conda` with `mamba` in these commands if you use Mamba. The [installati
 
 ## Citation and license
 
-Cite the software using [CITATION.cff](CITATION.cff). The workflow is described in the [bioRxiv preprint](https://doi.org/10.64898/2026.08.23.746524). ppigfinder is released under the [MIT License](LICENSE).
+Cite the software using [CITATION.cff](CITATION.cff). Version 2.10.0 is archived at [10.5281/zenodo.24683167](https://doi.org/10.5281/zenodo.24683167). The [concept DOI](https://doi.org/10.5281/zenodo.24683166) identifies all versions. For reproducibility, cite the version actually used. The workflow is described in the [bioRxiv preprint](https://doi.org/10.64898/2026.08.23.746524). ppigfinder is released under the [MIT License](LICENSE).

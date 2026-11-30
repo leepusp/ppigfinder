@@ -1,55 +1,68 @@
-# Zenodo archiving and release-readiness checklist
+# Zenodo archiving and release policy
 
-## Source of record and release policy
+## Published release v2.10.0
 
-The **official source repository** for ppigFinder is **https://github.com/leepusp/ppigfinder**. The next release will archive a new, validated commit from the main branch.
+| Item | Verified value |
+| --- | --- |
+| GitHub release | [v2.10.0](https://github.com/leepusp/ppigfinder/releases/tag/v2.10.0) |
+| Source commit | `16ccbbccc1bc8a2235d76a625a06ca686b801601` |
+| Software release date | 2026-11-29 |
+| Zenodo deposition | 24683167 |
+| Version DOI | [10.5281/zenodo.24683167](https://doi.org/10.5281/zenodo.24683167) |
+| Concept DOI | [10.5281/zenodo.24683166](https://doi.org/10.5281/zenodo.24683166) |
+| Archived file | `ppigfinder-2.10.0-source.zip` |
+| Archive MD5 | `23bfaaa76cce27822640f244b4e40142` |
+| License | MIT |
 
-**Current status: metadata prepared; no Zenodo DOI or new GitHub Release.** Preparing the metadata does not publish a release or request a DOI. Until Zenodo processes an actual release, the manuscript must not state that the updated version is already archived.
+The source ZIP was generated from the exact published
+Git tag and deposited manually on Zenodo.
 
-**CITATION.cff** supplies the GitHub citation panel. **.zenodo.json** supplies the Zenodo metadata for GitHub-release archiving, and takes precedence over CITATION.cff if both are present. Keep creators, license, and related works aligned between them. Creators are currently the five software authors already listed in CITATION.cff. The bioRxiv preprint DOI **10.64898/2026.08.23.746524** is linked as **isDocumentedBy**; its author list need not be identical to the software creator list.
+The public record and both DOI redirects were verified
+on 2026-11-30.
 
-ORCIDs, grants, funders and Zenodo communities have deliberately not been invented. Add them only when confirmed by the project maintainers. Model weights, third-party databases, credentials, SSH keys, private datasets and large analysis outputs must not be included in the software release.
+The GitHub wheel and source distribution are available
+separately from the Zenodo source archive.
 
-## Preparation (no deposition)
+Automatic GitHub integration did not list the repository.
+Do not recreate the published release or create a
+duplicate Zenodo record.
 
-1. Consolidate the source code, documentation, optional remote integrations and full scientific regression tests. Preserve the reproducible project inputs and versions for the manuscript.
-2. Assign a new release version to the enhanced distribution. Do not reuse the existing v2.9.14 tag. Synchronize pyproject.toml, CITATION.cff, the tag and GitHub Release.
-3. Update date-released in CITATION.cff to the actual release date when the new release is finalized.
-4. Review the five names, order, affiliations and license with the project maintainers. Verify any ORCID/grant/community identifiers before entering them.
-5. Run the offline preparation check (Python 3.11+):
+## Future releases
 
-~~~bash
-python scripts/release/verify_zenodo.py
-~~~
+1. Validate the new software version on main.
+2. Synchronize package version and CITATION.cff.
+3. Remove the previous version-specific DOI from
+   CITATION.cff when preparing a different version.
+4. Validate software metadata before publishing.
+5. Publish the GitHub release for the frozen commit.
+6. Use **New version** on the existing Zenodo record
+   to preserve the concept DOI series.
+7. Verify the new public record and version DOI.
+8. Update documentation and citation metadata on main
+   without moving previously published tags.
 
-6. When a candidate version is frozen, validate its exact tag, for example (replace with the real version):
+Keep the five software creators, affiliations, licence
+and preprint relation aligned.
 
-~~~bash
-python scripts/release/verify_zenodo.py --release-tag vX.Y.Z
-~~~
+Do not invent ORCIDs, funding or community identifiers.
+Do not archive private data, credentials, model weights
+or external databases with the software.
 
-That strict check rejects mismatched version or missing release date. Passing it is **not** proof of scientific release-readiness or evidence of a published DOI.
+The offline metadata checker validates preparation only.
+Its historical archive-status output does not query
+Zenodo or establish whether a public record exists.
 
-## Final publication (manual, only after approval)
+## Manuscript availability
 
-1. Sign into **https://zenodo.org/** and link an authorized GitHub account.
-2. Enable the official repository leepusp/ppigfinder in the authorized Zenodo GitHub integration.
-3. After review and successful CI, create the actual Git tag and corresponding **GitHub Release** for the same frozen commit. A regular push to main is not an archival release.
-4. Review the resulting Zenodo record for title, the five creators, affiliations, MIT license, preprint relation, source files and archive status.
-5. Record the **version-specific DOI** for the exact software described by the manuscript and, separately, the **concept DOI** spanning subsequent versions. Do not invent either identifier.
-6. Only after the DOI is real, update **CITATION.cff**, README, documentation and the manuscript. Confirm that each DOI refers to the intended record.
+> **Availability and implementation.** ppigFinder is
+> implemented in Python 3.11 or later and is freely
+> available under the MIT licence at https://github.com/leepusp/ppigfinder,
+> with documentation and installation instructions for
+> Linux, macOS and Windows. Version 2.10.0 is archived
+> at https://doi.org/10.5281/zenodo.24683167.
 
-## Manuscript text — before deposition
+## References
 
-> **Availability and implementation.** ppigFinder is implemented in Python 3.11 or later and is freely available under the MIT licence at https://github.com/leepusp/ppigfinder, together with documentation and installation instructions for Linux, macOS and Windows. A version-specific Zenodo DOI will be provided after the validated software release is archived.
-
-## Manuscript text — only after the Zenodo DOI exists
-
-> **Availability and implementation.** ppigFinder is implemented in Python 3.11 or later and is freely available under the MIT licence at https://github.com/leepusp/ppigfinder, together with documentation and installation instructions for Linux, macOS and Windows. The exact software version used in this study is archived at **[INSERT VERIFIED VERSION-SPECIFIC ZENODO DOI]**.
-
-## Authoritative references
-
-- [Zenodo: enable GitHub repository](https://help.zenodo.org/docs/github/enable-repository/)
-- [Zenodo: describe software metadata](https://help.zenodo.org/docs/github/describe-software/)
-- [Zenodo: archive GitHub release](https://help.zenodo.org/docs/github/archive-software/github-upload/)
-- [GitHub: CITATION files](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-citation-files)
+- [Zenodo software record](https://zenodo.org/records/24683167)
+- [Zenodo GitHub integration](https://help.zenodo.org/docs/github/)
+- [GitHub citation files](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-citation-files)

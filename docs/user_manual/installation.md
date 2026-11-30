@@ -48,9 +48,22 @@ tools and prediction engines separately when needed. For the environment
 managers, see the [Conda guide](https://docs.conda.io/projects/conda/en/latest/user-guide/tasks/manage-environments.html)
 and [Mamba guide](https://mamba.readthedocs.io/en/latest/user_guide/mamba.html).
 
-### Download from this site
+### Install directly from the official GitHub release
 
-[Download ppigfinder 2.10.0 (.whl)](https://leepusp.github.io/ppigfinder/downloads/ppigfinder-2.10.0-py3-none-any.whl){ .md-button .md-button--primary }
+Activate an isolated Python environment (Python 3.11 or later):
+
+```bash
+python -m pip install "ppigfinder[gui,recommended] @ https://github.com/leepusp/ppigfinder/releases/download/v2.10.0/ppigfinder-2.10.0-py3-none-any.whl"
+ppigfinder
+```
+
+Direct installation and graphical launch were verified on WSL with Python 3.13. Full manual installation on every platform has not been independently verified.
+
+### Download the official wheel
+
+[Download ppigfinder 2.10.0 (.whl)](https://github.com/leepusp/ppigfinder/releases/download/v2.10.0/ppigfinder-2.10.0-py3-none-any.whl){ .md-button .md-button--primary }
+
+[Release files and checksums](https://github.com/leepusp/ppigfinder/releases/tag/v2.10.0)
 
 The wheel works with Python 3.11 or newer on Windows, Linux and macOS, subject
 to the availability of dependencies for your Python version and hardware.

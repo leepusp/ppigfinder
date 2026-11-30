@@ -3,6 +3,7 @@ message: "If you use ppigfinder, please cite this software."
 title: "ppigfinder"
 type: software
 version: "2.10.0"
+doi: "10.5281/zenodo.24683167"
 license: MIT
 repository-code: "https://github.com/leepusp/ppigfinder"
 date-released: 2026-11-29
