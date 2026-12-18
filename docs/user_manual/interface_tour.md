@@ -15,22 +15,26 @@ The imported ppigfinder application is a Python/PyQt desktop program. This page 
 
 ## Current scientific navigation
 
-The desktop application groups scientific views into
-dedicated menus:
+The desktop application exposes the classic scientific views
+as direct actions in the top menu bar:
 
-| Menu | Available views |
+| Action | View |
 |---|---|
 | Genome | Genome overview |
-| Sequence | BLAST query, BLAST results, DNA and protein |
-| Annotation | Domains, neighborhood and HMM |
-| AlphaFold | Job builder, Run AlphaFold 3, AF3 results and execution tools |
-| PPI | Genomic interaction map and PPI analysis |
+| BLAST Q / BLAST R / DNA / Protein | Sequence analysis |
+| Domains / Neighborhood / HMM | Annotation |
+| AlphaFold | Job builder |
+| Submit AF3 | HPC execution and standalone runner |
+| AF3 table results | AF3 results |
+| PPI Map / PPI Analysis | Interaction analysis |
+| System | Additional execution, import and export tools |
 
-The AlphaFold Job builder includes expandable interaction
-mode help and a collapsible custom complex builder.
+The AlphaFold Job builder includes directly visible interaction
+mode help and a custom complex builder.
 
-The Run AlphaFold 3 panel displays backend-specific fields
-according to the selected execution environment.
+Submit AF3 restores the classic four-stage navigation:
+Connect, Submit jobs, Monitor and Results. It retains the modern
+backend-specific fields and cluster-independent execution options.
 
 The Right panel selector and adjustable panel dimensions
 remain available.

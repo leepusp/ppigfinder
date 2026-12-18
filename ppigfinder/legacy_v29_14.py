@@ -8218,142 +8218,72 @@ class ppigFinderApp(QMainWindow):
         return compact.get(key, label)
 
     def _build_top_right_panel_buttons(self):
-        """Group scientific views without removing existing actions."""
+        """Expose right-panel views as visible buttons on the top menu bar.
 
+        These actions sit immediately after Window and switch the same
+        views previously reachable through the Right panel dropdown. The
+        legacy rolling Panels menu is removed to keep the top bar clean.
+        """
         if not hasattr(self, "_tabs"):
             return
 
         mb = self.menuBar()
 
-        # Remove only dynamically generated navigation actions.
-        for owner, action in getattr(
-            self, "_top_right_panel_owners", []
-        ):
-            owner.removeAction(action)
-            action.deleteLater()
-
-        self._top_right_panel_owners = []
+        # Remove a previous build before recreating the list, keeping the
+        # method idempotent when tabs are added/removed or the active tab
+        # changes.
+        for act in getattr(self, "_top_right_panel_actions", []):
+            try:
+                mb.removeAction(act)
+                act.deleteLater()
+            except Exception:
+                pass
         self._top_right_panel_actions = []
 
         self._remove_panels_menu_action()
 
-        def normalize(value):
-            return "".join(
-                c for c in value.lower()
-                if c.isalnum()
-            )
-
-        groups = {
-            "blastquery": ("Sequence", "BLAST query"),
-            "blastq": ("Sequence", "BLAST query"),
-            "blastresults": ("Sequence", "BLAST results"),
-            "blastr": ("Sequence", "BLAST results"),
-            "dna": ("Sequence", "DNA"),
-            "protein": ("Sequence", "Protein"),
-            "prot": ("Sequence", "Protein"),
-
-            "domains": ("Annotation", "Domains"),
-            "dom": ("Annotation", "Domains"),
-            "neighborhood": ("Annotation", "Neighborhood"),
-            "neighbor": ("Annotation", "Neighborhood"),
-            "hmm": ("Annotation", "HMM"),
-
-            "alphafold": ("AlphaFold", "Job builder"),
-            "af": ("AlphaFold", "Job builder"),
-            "submitaf3": ("AlphaFold", "Run AlphaFold 3"),
-            "submitaf3viaserver": ("AlphaFold", "Run AlphaFold 3"),
-            "af3server": ("AlphaFold", "Run AlphaFold 3"),
-            "interactionresults": ("AlphaFold", "AF3 results"),
-            "results": ("AlphaFold", "AF3 results"),
-            "af3tableresults": ("AlphaFold", "AF3 results"),
-            "af3results": ("AlphaFold", "AF3 results"),
-            "afresults": ("AlphaFold", "AF3 results"),
-            "alphafoldresults": ("AlphaFold", "AF3 results"),
-
-            "genomicppimap": ("PPI", "PPI map"),
-            "genomicppimapa": ("PPI", "PPI map"),
-            "ppimap": ("PPI", "PPI map"),
-            "ppianalysis": ("PPI", "PPI analysis"),
-        }
-
-        actions = list(mb.actions())
-
-        anchor = None
-
-        for pos, action in enumerate(actions):
-            if normalize(action.text()) == "window":
-                if pos + 1 < len(actions):
-                    anchor = actions[pos + 1]
+        # Reorganize the top bar: insert the view buttons immediately after
+        # Window, before the remaining menus/actions. Compact labels keep the
+        # toolbar readable after removing the rolling Panels dropdown.
+        menu_actions = list(mb.actions())
+        insert_before = None
+        for pos, act in enumerate(menu_actions):
+            txt = (act.text() or "").replace('&', '').strip().lower()
+            if txt == 'window' and pos + 1 < len(menu_actions):
+                insert_before = menu_actions[pos + 1]
                 break
 
-        def get_menu(title):
+        cur = self._tabs.currentIndex()
+        for i in self._core_right_panel_indices_for_top_buttons():
+            full_label = self._right_view_label(i)
+            label = self._compact_right_panel_label(full_label)
+            act = QAction(label, self)
+            act.setCheckable(True)
+            act.setChecked(i == cur)
+            act.setData(i)
+            tip = self._panel_tooltip_for(full_label)
+            act.setToolTip(tip)
+            try:
+                act.setStatusTip(tip)
+                act.setWhatsThis(tip)
+            except Exception:
+                pass
+            act.triggered.connect(
+                lambda _checked=False, idx=i: self._switch_right_view_by_index(idx))
 
-            for action in mb.actions():
-
-                if (
-                    normalize(action.text()) == normalize(title)
-                    and action.menu() is not None
-                ):
-                    return action.menu()
-
-            menu = QMenu(title, mb)
-            menu.setToolTipsVisible(True)
-
-            if anchor is not None:
-                mb.insertMenu(anchor, menu)
+            if insert_before is not None:
+                mb.insertAction(insert_before, act)
             else:
-                mb.addMenu(menu)
+                mb.addAction(act)
+            self._top_right_panel_actions.append(act)
 
-            return menu
-
-        current = self._tabs.currentIndex()
-
-        for index in self._core_right_panel_indices_for_top_buttons():
-
-            full_label = self._right_view_label(index)
-            key = normalize(full_label)
-
-            if key == "genome":
-                owner = mb
-                label = "Genome"
-
-            else:
-                group, label = groups.get(
-                    key,
-                    ("Views", full_label)
-                )
-
-                owner = get_menu(group)
-
-            action = QAction(label, self)
-
-            action.setCheckable(True)
-            action.setChecked(index == current)
-            action.setData(index)
-
-            tooltip = self._panel_tooltip_for(full_label)
-
-            action.setToolTip(tooltip)
-            action.setStatusTip(tooltip)
-            action.setWhatsThis(tooltip)
-
-            action.triggered.connect(
-                lambda checked=False, idx=index:
-                    self._switch_right_view_by_index(idx)
-            )
-
-            if owner is mb and anchor is not None:
-                owner.insertAction(anchor, action)
-
-            else:
-                owner.addAction(action)
-
-            self._top_right_panel_actions.append(action)
-            self._top_right_panel_owners.append(
-                (owner, action)
-            )
-
-        self._apply_top_menu_tooltips()
+        # Final cleanup pass in case a legacy Panels QAction was between
+        # Window and the newly inserted view actions.
+        self._remove_panels_menu_action()
+        try:
+            self._apply_top_menu_tooltips()
+        except Exception:
+            pass
 
 
     def _refresh_top_right_panel_button_state(self):
@@ -9775,25 +9705,14 @@ class ppigFinderApp(QMainWindow):
         sel_layout.setContentsMargins(4, 4, 4, 2)
         sel_layout.setSpacing(2)
 
-        from PyQt6.QtWidgets import QGridLayout
-
-        sb = QGridLayout()
+        sb = QHBoxLayout()
         sb.setSpacing(4)
-        selection_index = 0
-        for column in range(3):
-            sb.setColumnStretch(column, 1)
         for text, slot in [(t('af3_add_sel'), self._af3_add_selected),
                            (t('af3_add_hmm'), self._af3_add_hmm_hits),
                            (t('af3_add_all'), self._af3_add_all_orfs),
                            (t('af3_remove'), self._af3_remove_orf),
                            (t('af3_clear_all'), self._af3_clear_all)]:
-            b = QPushButton(text)
-            b.clicked.connect(slot)
-            sb.addWidget(
-                b, selection_index // 3,
-                selection_index % 3
-            )
-            selection_index += 1
+            b = QPushButton(text); b.clicked.connect(slot); sb.addWidget(b)
             # Add tooltips
             if 'add_selected' in slot.__name__:
                 b.setToolTip(t('tip_af3_add_sel'))
@@ -9811,7 +9730,7 @@ class ppigFinderApp(QMainWindow):
 
         # ── "Predict Selected Pair" button ──────────────────────────────────
         # Enabled only when ≥ 2 rows are selected via Ctrl+click in the table.
-        self._af3_predict_pair_btn = QPushButton("Predict selected pair")
+        self._af3_predict_pair_btn = QPushButton("⚡ Predict Selected Pair")
         self._af3_predict_pair_btn.setEnabled(False)
         self._af3_predict_pair_btn.setToolTip(
             "Ctrl+click two or more ORFs in the list below, then click this button\n"
@@ -9823,11 +9742,11 @@ class ppigFinderApp(QMainWindow):
             "QPushButton:hover { background-color: #1976d2; }"
             "QPushButton:disabled { background-color: #90a4ae; color: #eceff1; }")
         self._af3_predict_pair_btn.clicked.connect(self._af3_predict_selected_pair)
-        sb.addWidget(self._af3_predict_pair_btn, 2, 0, 1, 2)
+        sb.addWidget(self._af3_predict_pair_btn)
 
         # ── "Customize new sequence" (v2.9.2): add a free custom protein/RNA/
         #   DNA entry, or any non-genome sequence, to the selection list above.
-        self._af3_custom_btn = QPushButton("Custom sequence")
+        self._af3_custom_btn = QPushButton("✨ Customize new sequence")
         self._af3_custom_btn.setToolTip(
             "Add a custom sequence (protein, RNA or DNA) that is NOT tied to a "
             "genome ORF.\nIt appears in the list above and can be used for "
@@ -9838,11 +9757,12 @@ class ppigFinderApp(QMainWindow):
             "border-radius: 4px; padding: 3px 8px; }"
             "QPushButton:hover { background-color: #7b1fa2; }")
         self._af3_custom_btn.clicked.connect(self._af3_add_custom_sequence)
-        sb.addWidget(self._af3_custom_btn, 1, 2)
+        sb.addWidget(self._af3_custom_btn)
 
+        sb.addStretch()
         self._af3_sel_count = QLabel("0 ORFs selected")
         self._af3_sel_count.setStyleSheet("font-weight: bold;")
-        sb.addWidget(self._af3_sel_count, 2, 2)
+        sb.addWidget(self._af3_sel_count)
         sel_layout.addLayout(sb)
 
         self._af3_sel_table = QTableWidget()
@@ -10113,26 +10033,6 @@ class ppigFinderApp(QMainWindow):
         ctrl_vbox.addLayout(row3)
         jl.addWidget(ctrl_frame)
         jl.addWidget(self._af3_job_preview_lbl)
-        self._af3_mode_help_toggle = QPushButton(
-            "Show interaction mode help"
-        )
-        self._af3_mode_help_toggle.setCheckable(True)
-        self._af3_mode_help_toggle.setChecked(False)
-
-        self._af3_mode_desc_label.hide()
-
-        def toggle_mode_help(expanded):
-            self._af3_mode_desc_label.setVisible(expanded)
-            self._af3_mode_help_toggle.setText(
-                "Hide interaction mode help" if expanded
-                else "Show interaction mode help"
-            )
-
-        self._af3_mode_help_toggle.toggled.connect(
-            toggle_mode_help
-        )
-
-        jl.addWidget(self._af3_mode_help_toggle)
         jl.addWidget(self._af3_mode_desc_label)
 
         self._af3_jobs_table = QTableWidget()
@@ -10160,36 +10060,6 @@ class ppigFinderApp(QMainWindow):
         _custom_sep.setStyleSheet("color: #ddd;")
         jl.addWidget(_custom_sep)
 
-        self._af3_custom_toggle = QPushButton(
-            "Show custom complex builder"
-        )
-        self._af3_custom_toggle.setCheckable(True)
-        self._af3_custom_toggle.setChecked(False)
-
-        self._af3_custom_panel = QWidget()
-
-        custom_layout = QVBoxLayout(
-            self._af3_custom_panel
-        )
-        custom_layout.setContentsMargins(0, 0, 0, 0)
-        custom_layout.setSpacing(4)
-
-        def toggle_custom_builder(expanded):
-            self._af3_custom_panel.setVisible(expanded)
-            self._af3_custom_toggle.setText(
-                "Hide custom complex builder" if expanded
-                else "Show custom complex builder"
-            )
-
-        self._af3_custom_toggle.toggled.connect(
-            toggle_custom_builder
-        )
-
-        jl.addWidget(self._af3_custom_toggle)
-        jl.addWidget(self._af3_custom_panel)
-
-        self._af3_custom_panel.hide()
-
         # Custom header row
         custom_header = QHBoxLayout()
         custom_header.setSpacing(4)
@@ -10211,7 +10081,7 @@ class ppigFinderApp(QMainWindow):
         btn_add_custom.setToolTip(t('tip_af3_add_custom'))
         custom_header.addWidget(btn_add_custom)
         custom_header.addStretch()
-        custom_layout.addLayout(custom_header)
+        jl.addLayout(custom_header)
 
         # Yellow explanatory label
         _custom_info = QLabel(
@@ -10228,7 +10098,7 @@ class ppigFinderApp(QMainWindow):
         _custom_info.setStyleSheet(
             "background:#fffde7; color:#555; border:1px solid #f9a825;"
             "border-radius:4px; padding:5px 8px; font-size:11px;")
-        custom_layout.addWidget(_custom_info)
+        jl.addWidget(_custom_info)
 
         # Scroll area for dynamic per-subunit rows (A: ORF n=1, B: ORF n=1, …)
         self._custom_scroll = QScrollArea()
@@ -10242,7 +10112,7 @@ class ppigFinderApp(QMainWindow):
         self._custom_rows_layout.setContentsMargins(0, 0, 0, 0)
         self._custom_rows_layout.setSpacing(2)
         self._custom_scroll.setWidget(self._custom_rows_widget)
-        custom_layout.addWidget(self._custom_scroll)
+        jl.addWidget(self._custom_scroll)
 
         # Internal list rebuilt by _af3_rebuild_custom_rows
         self._custom_subunit_rows: list = []
@@ -24281,7 +24151,7 @@ complexes that share the same architectural pattern.
 
         self._tabs.addTab(
             self._af3_slurm_widget,
-            "Submit AF3",
+            "Submit AF3 via Server",
         )
 
     # ── Sub-tab 1: Connect ──────────────────────────────────────

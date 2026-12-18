@@ -151,13 +151,13 @@ Inspect the preview and re-run with `--execute`. The adapter mounts the JSON inp
 
 ## 6. Use the GUI
 
-Open ppigfinder with Python 3.11+ and choose **AlphaFold → AF3 Local/Container Runner**. Choose a native JSON input, an output folder and a mode. Supply the paths of the optional installation, click **Check configuration / Preview**, then **Execute locally** if appropriate. Execution is asynchronous in Qt, but **closing the window during a run is prevented** to avoid interrupting the process accidentally.
+Open ppigfinder with Python 3.11+ and choose **Submit AF3 → Connect → Local / standalone execution (no Slurm)**. Choose a native JSON input, an output folder and a mode. Supply the paths of the optional installation, click **Check configuration / Preview**, then **Execute locally** if appropriate. Execution is asynchronous in Qt, but **closing the window during a run is prevented** to avoid interrupting the process accidentally.
 
 The existing **System → Capabilities and Integrations** menu only detects dependencies; its *Detected* status does **not** mean the engine has successfully predicted a structure.
 
 ## 7. Import results and validate scientifically
 
-Use the existing **AlphaFold → Import AF3 Results Folder** action. Confirm that output CIF, summary confidence JSON, PAE/ipTM values and input/chain mappings correspond to the expected protein pair and seeds. A zero process exit code does not validate a biological interaction.
+Use the existing **System → Import AF3 Results Folder** action. Confirm that output CIF, summary confidence JSON, PAE/ipTM values and input/chain mappings correspond to the expected protein pair and seeds. A zero process exit code does not validate a biological interaction.
 
 ## 8. Troubleshooting
 
@@ -171,7 +171,7 @@ Use the existing **AlphaFold → Import AF3 Results Folder** action. Confirm tha
 All local and container paths in this document are **examples**, not preconfigured paths. No SSH identities, tokens, weights or private datasets should be committed to Git.
 ## Prepare native JSON from the ORF table
 
-Select one or more proteins in the ORF table and choose **AlphaFold → Prepare
+Select one or more proteins in the ORF table and choose **System → Prepare
 Native AF3 JSON from Selected ORFs**. The selection becomes a single complex,
 with one chain per protein and model seed 1. Choose to save the input, open the
 local/container runner, or open the remote SSH/SFTP dialog with the saved file

@@ -94,18 +94,19 @@ Shell expressions are not evaluated in command templates.
 
 ## Run from the graphical interface
 
-Open **AlphaFold → Run AlphaFold 3**.
+Open **Submit AF3**.
 
-1. Select Current HPC or Remote HPC.
+1. In **Connect**, select Current HPC or Remote HPC.
 2. Initialize the current HPC workspace or connect through SSH.
-3. Discover Slurm resources.
-4. Load prediction jobs from the current session or native JSON files.
-5. Select the AF3 backend and configure the executable.
-6. Set CPU, memory, walltime, partition and GPU/GRES.
-7. Enter an experiment name.
-8. Click **Prepare and submit** and review the confirmation.
-9. Use the returned Slurm job ID to monitor execution.
-10. Retrieve completed results and import compatible AF3 outputs.
+3. Discover Slurm resources and configure the AF3 backend.
+4. In **Submit jobs**, load prediction jobs from the session or native JSON files.
+5. Inspect the normalized job preview. The preview shows up to the first 1,000
+   inputs; all loaded jobs remain available for submission.
+6. Set the experiment name, CPU, memory, walltime, partition and GPU/GRES.
+7. Click **Upload + Submit all** (remote) or **Stage + Submit all** (current HPC)
+   and review the confirmation.
+8. In **Monitor**, use the returned Slurm job ID to monitor execution and inspect logs.
+9. In **Results**, retrieve completed results and import compatible AF3 outputs.
 
 The absolute HPC experiment path is resolved automatically
 after initialization or connection.

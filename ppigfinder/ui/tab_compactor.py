@@ -16,7 +16,6 @@ TAB_LABELS = {
     "BLAST Results": "BLAST-R",
     "Neighborhood": "Neighbor",
     "AlphaFold": "AF",
-    "Submit AF3 via Server": "AF3 Server",
     "AlphaFold Results": "AF Results",
     "Protein": "Prot",
     "Domains": "Dom",

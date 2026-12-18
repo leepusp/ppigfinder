@@ -219,3 +219,57 @@ def test_failed_staging_prevents_submission(
     assert "ERROR:" in widget.log.toPlainText()
 
     controller.submit.assert_not_called()
+
+
+def test_paper_workflow_tabs(widget):
+    tabs = widget.workflow_tabs
+    assert [tabs.tabText(i) for i in range(tabs.count())] == [
+        "Connect", "Submit jobs", "Monitor", "Results"
+    ]
+    assert tabs.widget(0).isAncestorOf(widget.fields["host"])
+    assert tabs.widget(0).isAncestorOf(widget.backend)
+    assert tabs.widget(1).isAncestorOf(widget.jobs_table)
+    assert tabs.widget(1).isAncestorOf(widget.fields["experiment"])
+    assert tabs.widget(1).isAncestorOf(widget._quick_submit_button)
+    assert tabs.widget(2).isAncestorOf(widget.fields["job_id"])
+    assert tabs.widget(2).isAncestorOf(widget.log)
+    assert "Download results and logs" in [
+        button.text()
+        for button in tabs.widget(3).findChildren(QtWidgets.QPushButton)
+    ]
+    widget.target.setCurrentIndex(widget.target.findData("current"))
+    assert widget._quick_submit_button.text() == "Stage + Submit all"
+    widget.target.setCurrentIndex(widget.target.findData("remote"))
+    assert widget._quick_submit_button.text() == "Upload + Submit all"
+
+
+def test_paper_input_preview_counts_stoichiometry(widget):
+    widget.set_jobs([{
+        "name": "complex",
+        "sequences": [
+            {"proteinChain": {"sequence": "ACDEFG", "count": 2}},
+            {"proteinChain": {"sequence": "HIK", "count": 1}},
+        ],
+    }])
+    assert len(widget.jobs) == 1
+    assert widget.jobs_table.rowCount() == 1
+    assert [widget.jobs_table.item(0, i).text() for i in (0, 1, 2, 4)] == [
+        "complex", "3", "15", "Loaded"
+    ]
+    assert float(widget.jobs_table.item(0, 3).text()) > 0
+    with pytest.raises(ValueError, match="No AF3 jobs supplied"):
+        widget.set_jobs([])
+    assert widget.jobs_table.rowCount() == 1
+    assert len(widget.jobs) == 1
+
+
+def test_preview_does_not_truncate_submission_inputs(widget):
+    widget.set_jobs([
+        {"name": f"job_{i}", "sequences": [
+            {"proteinChain": {"sequence": "ACDEFG", "count": 1}}
+        ]}
+        for i in range(1001)
+    ])
+    assert len(widget.jobs) == 1001
+    assert widget.jobs_table.rowCount() == 1000
+    assert "first 1,000 shown" in widget.jobs_label.text()
