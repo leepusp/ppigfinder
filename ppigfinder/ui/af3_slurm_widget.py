@@ -17,7 +17,8 @@ try:
         QFormLayout, QGroupBox, QScrollArea,
         QLineEdit, QComboBox, QSpinBox,
         QLabel, QPushButton, QPlainTextEdit,
-        QFileDialog, QMessageBox,
+        QFileDialog, QMessageBox, QTabWidget,
+        QTableWidget, QTableWidgetItem, QAbstractItemView,
     )
 except ImportError:
     from PyQt5.QtCore import QThread
@@ -26,7 +27,8 @@ except ImportError:
         QFormLayout, QGroupBox, QScrollArea,
         QLineEdit, QComboBox, QSpinBox,
         QLabel, QPushButton, QPlainTextEdit,
-        QFileDialog, QMessageBox,
+        QFileDialog, QMessageBox, QTabWidget,
+        QTableWidget, QTableWidgetItem, QAbstractItemView,
     )
 
 from ppigfinder.integrations.af3.runner import AF3RunnerConfig
@@ -100,42 +102,54 @@ class AF3SlurmWidget(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-
-        outer.addWidget(scroll)
-
+        # Keep the classic four-tab workflow from the published protocol.
+        # Every control below still calls the v2.10.0 execution backend.
         self.panel = QWidget()
-        scroll.setWidget(self.panel)
-
+        outer.addWidget(self.panel)
         layout = QVBoxLayout(self.panel)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(10)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(4)
 
-        intro = QLabel(
-            "Run AlphaFold 3 on the current HPC or a remote "
-            "Slurm cluster. For standalone execution without "
-            "Slurm, use the local execution button below."
-        )
+        top_bar = QHBoxLayout()
+        self.connection_status = QLabel("Not connected")
+        top_bar.addWidget(self.connection_status, 1)
+        disconnect_button = QPushButton("Disconnect")
+        disconnect_button.clicked.connect(self.disconnect_remote)
+        top_bar.addWidget(disconnect_button)
+        layout.addLayout(top_bar)
 
-        intro.setWordWrap(True)
-        layout.addWidget(intro)
+        self.workflow_tabs = QTabWidget()
+        layout.addWidget(self.workflow_tabs, 1)
 
-        local_button = QPushButton(
-            "Local / standalone execution (no Slurm)"
-        )
+        def page(title):
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            content = QWidget()
+            scroll.setWidget(content)
+            form_layout = QVBoxLayout(content)
+            form_layout.setContentsMargins(4, 4, 4, 4)
+            form_layout.setSpacing(4)
+            tab = QWidget()
+            tab_layout = QVBoxLayout(tab)
+            tab_layout.setContentsMargins(0, 0, 0, 0)
+            tab_layout.addWidget(scroll, 1)
+            self.workflow_tabs.addTab(tab, title)
+            return form_layout, tab_layout
 
-        local_button.clicked.connect(
-            self.open_standalone_runner
-        )
-
-        layout.addWidget(local_button)
+        connect_layout, _ = page("Connect")
+        submit_layout, submit_page = page("Submit jobs")
+        monitor_layout, _ = page("Monitor")
+        results_layout, _ = page("Results")
 
         self.operation_status = QLabel("")
         self.operation_status.setWordWrap(True)
+        self.operation_status.setToolTip("Detailed operation logs are in the Monitor tab.")
         layout.addWidget(self.operation_status)
 
-        def group(title):
+        local_button = QPushButton("Local / standalone execution (no Slurm)")
+        local_button.clicked.connect(self.open_standalone_runner)
+
+        def group(title, page_layout):
             box = QGroupBox(title)
             form = QFormLayout(box)
 
@@ -158,7 +172,7 @@ class AF3SlurmWidget(QWidget):
             form.setHorizontalSpacing(10)
             form.setVerticalSpacing(6)
 
-            layout.addWidget(box)
+            page_layout.addWidget(box)
             return form
 
         def text_field(form, key, label, placeholder=""):
@@ -210,7 +224,7 @@ class AF3SlurmWidget(QWidget):
                 for i in range(grid.count())
             ]
 
-        conn = group("1. Execution target")
+        conn = group("SSH connection / execution target", connect_layout)
         self._connection_form = conn
 
         self.target = QComboBox()
@@ -225,13 +239,14 @@ class AF3SlurmWidget(QWidget):
 
         conn.addRow("Target", self.target)
 
-        text_field(conn, "host", "Host / SSH alias")
-        text_field(conn, "username", "Username (optional)")
+        text_field(conn, "username", "User (optional)", "e.g. my username")
+        text_field(conn, "host", "Server / SSH alias", "e.g. research-hpc")
 
         port = text_field(
-            conn, "port", "Port", "0 = SSH configuration"
+            conn, "port", "Port (0 = SSH config / default 22)"
         )
         port.setText("0")
+        port.setToolTip("0 uses SSH configuration or the standard SSH port 22.")
 
         subdir = text_field(
             conn, "subdir", "HPC workspace inside home directory"
@@ -274,22 +289,23 @@ class AF3SlurmWidget(QWidget):
         update_auth_fields()
 
         connection_buttons = buttons(conn, [
-            ("Connect", self.connect_remote),
-            ("Disconnect", self.disconnect_remote),
+            ("Connect to Server", self.connect_remote),
             ("Discover Slurm resources", self.discover_resources),
         ])
 
         self._connect_button = connection_buttons[0]
 
-        self.connection_status = QLabel("Not connected")
-        conn.addRow(self.connection_status)
+        conn.addRow(local_button)
 
-        inputs = group("2. Prediction jobs")
+        inputs = group("JSON source", submit_layout)
 
-        buttons(inputs, [
+        input_buttons = buttons(inputs, [
             ("Load jobs from current session", self.load_session),
-            ("Load JSON files", self.load_files),
+            ("Load JSON file(s) from disk", self.load_files),
         ])
+        input_buttons[1].setToolTip(
+            "Load individual JSON objects or files containing grouped JSON arrays."
+        )
 
         self.jobs_label = QLabel("0 jobs loaded")
         inputs.addRow(self.jobs_label)
@@ -309,7 +325,36 @@ class AF3SlurmWidget(QWidget):
 
         inputs.addRow("Templates", self.template_mode)
 
-        af3 = group("3. AF3 execution backend")
+        execution = group("Job naming", submit_layout)
+
+        name = text_field(
+            execution, "experiment", "Experiment name"
+        )
+
+        name.setText(
+            "af3_" + datetime.now(timezone.utc).strftime(
+                "%Y%m%d_%H%M%S"
+            )
+        )
+
+        text_field(
+            execution, "remote_root",
+            "HPC experiment path",
+            "Automatic after initialization; manual for offline export"
+        )
+
+        # Read-only preview of normalized inputs, not scheduler job status.
+        self.jobs_table = QTableWidget(0, 5)
+        self.jobs_table.setHorizontalHeaderLabels(
+            ["JSON / Name", "Chains", "Residues", "Size (KiB)", "Input"]
+        )
+        no_edit = getattr(QAbstractItemView, "EditTrigger", QAbstractItemView)
+        self.jobs_table.setEditTriggers(no_edit.NoEditTriggers)
+        self.jobs_table.horizontalHeader().setStretchLastSection(True)
+        self.jobs_table.setMinimumHeight(140)
+        submit_layout.addWidget(self.jobs_table, 1)
+
+        af3 = group("AF3 environment / backend", connect_layout)
 
         self.backend = QComboBox()
 
@@ -416,7 +461,7 @@ class AF3SlurmWidget(QWidget):
 
         self.update_backend_fields()
 
-        slurm = group("4. Slurm resources")
+        slurm = group("Slurm resources", submit_layout)
 
         self.partition = QComboBox()
         self.partition.setEditable(True)
@@ -434,9 +479,13 @@ class AF3SlurmWidget(QWidget):
             slurm, "cpus", "CPUs per task", 1, 4096
         )
 
-        number_field(
-            slurm, "jobs_per_task", "Predictions per task",
+        batch_size = number_field(
+            slurm, "jobs_per_task", "Predictions per task (batch size)",
             1, 10000
+        )
+        batch_size.setToolTip(
+            "Number of predictions processed sequentially by each Slurm array task. "
+            "This groups scheduler work, not native AF3 JSON objects."
         )
 
         number_field(
@@ -444,33 +493,34 @@ class AF3SlurmWidget(QWidget):
             1, 10000
         )
 
-        execution = group("5. Prepare and submit")
-
-        name = text_field(
-            execution, "experiment", "Experiment name"
-        )
-
-        name.setText(
-            "af3_" + datetime.now(timezone.utc).strftime(
-                "%Y%m%d_%H%M%S"
-            )
-        )
-
-        text_field(
-            execution, "remote_root",
-            "HPC experiment path",
-            "Automatic after initialization; manual for offline export"
-        )
-
-        quick_submit = QPushButton(
-            "Prepare and submit"
-        )
+        quick_submit = QPushButton("Upload + Submit all")
+        self._quick_submit_button = quick_submit
 
         quick_submit.clicked.connect(
             self.prepare_and_submit
         )
 
-        execution.addRow(quick_submit)
+        # Keep the preview and main submission action visible while resource
+        # fields scroll. Both reuse the existing execution-controller methods.
+        self._preview_submit_button = QPushButton("Preview AF3 command")
+        self._preview_submit_button.clicked.connect(self.preview_runner_command)
+        self._preview_submit_button.setToolTip(
+            "Inspect the first prediction command; this does not activate "
+            "the environment or submit a job."
+        )
+        self._prepare_only_button = QPushButton("Upload only (SFTP)")
+        self._prepare_only_button.clicked.connect(self.prepare_and_upload_only)
+        self._prepare_only_button.setToolTip(
+            "Prepare and verify a new experiment bundle without submitting to Slurm."
+        )
+        footer = QHBoxLayout()
+        footer.addWidget(self._preview_submit_button)
+        footer.addWidget(self._prepare_only_button)
+        footer.addWidget(quick_submit, 1)
+        from ppigfinder.ui.wrapping_toolbar import wrap_toolbar
+        submit_page.addWidget(wrap_toolbar(footer))
+
+        execution = group("Advanced submission / staging", submit_layout)
 
         advanced_help = QLabel(
             "Advanced controls: export, stage, validate "
@@ -483,17 +533,20 @@ class AF3SlurmWidget(QWidget):
         staging_buttons = buttons(execution, [
             ("Export bundle", self.export_bundle),
             ("Open existing bundle", self.open_bundle),
-            ("Upload bundle", self.upload_bundle),
+            ("Upload bundle (no submission)", self.upload_bundle),
         ])
 
         self._stage_button = staging_buttons[2]
+        self._stage_button.setToolTip(
+            "Stage an exported bundle and verify its transfer, without submitting."
+        )
 
         buttons(execution, [
             ("Validate Slurm", self.validate_bundle),
             ("Submit to Slurm", self.submit_bundle),
         ])
 
-        monitor = group("6. Monitor and results")
+        monitor = group("Slurm job monitoring", monitor_layout)
 
         text_field(monitor, "job_id", "Slurm job ID")
 
@@ -503,22 +556,28 @@ class AF3SlurmWidget(QWidget):
             ("Cancel array", self.cancel_array),
         ])
 
-        buttons(monitor, [
+        results = group("Download / import results", results_layout)
+        buttons(results, [
             ("Download results and logs", self.download_results)
         ])
 
         if self.import_results:
-            buttons(monitor, [
+            import_button = buttons(results, [
                 ("Import local AF3 results", self.import_results)
-            ])
+            ])[0]
+            import_button.setToolTip(
+                "Select the downloaded local results directory to import it. "
+                "Downloading alone does not automatically import predictions."
+            )
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMinimumHeight(130)
         self.log.setMaximumBlockCount(2000)
 
-        layout.addWidget(self.log)
-        layout.addStretch()
+        monitor_layout.addWidget(self.log, 1)
+        connect_layout.addStretch()
+        results_layout.addStretch()
 
         # Any execution-configuration change requires a new bundle.
         excluded = {
@@ -620,12 +679,20 @@ class AF3SlurmWidget(QWidget):
 
         self._connect_button.setText(
             "Initialize HPC workspace"
-            if current else "Connect"
+            if current else "Connect to Server"
+        )
+
+        self._quick_submit_button.setText(
+            "Stage + Submit all" if current else "Upload + Submit all"
         )
 
         self._stage_button.setText(
-            "Stage bundle on HPC"
-            if current else "Upload bundle"
+            "Stage bundle (no submission)"
+            if current else "Upload bundle (no submission)"
+        )
+        self._prepare_only_button.setText(
+            "Stage only (no submission)"
+            if current else "Upload only (SFTP)"
         )
 
     def target_changed(self, *_):
@@ -987,8 +1054,29 @@ class AF3SlurmWidget(QWidget):
         self.bundle = None
         self.receipt = None
 
+        # Bound the preview so very large interactomes remain responsive.
+        # All normalized inputs are retained in self.jobs for submission.
+        preview = payloads[:1000]
+        self.jobs_table.setRowCount(len(preview))
+        for row, payload in enumerate(preview):
+            chains = 0
+            residues = 0
+            for entity in payload["sequences"]:
+                protein = entity["protein"]
+                ids = protein["id"]
+                count = len(ids) if isinstance(ids, list) else 1
+                chains += count
+                residues += count * len(protein["sequence"])
+            size = len(json.dumps(payload, ensure_ascii=False).encode("utf-8")) / 1024
+            for column, value in enumerate((
+                payload["name"], str(chains), str(residues), f"{size:.1f}", "Loaded"
+            )):
+                self.jobs_table.setItem(row, column, QTableWidgetItem(value))
+        suffix = (
+            f" (first {len(preview):,} shown)" if len(preview) < len(payloads) else ""
+        )
         self.jobs_label.setText(
-            f"{len(payloads):,} native AF3 jobs loaded"
+            f"{len(payloads):,} native AF3 jobs loaded{suffix}"
         )
 
         self.report(
@@ -1146,6 +1234,13 @@ class AF3SlurmWidget(QWidget):
         )
 
     def prepare_and_submit(self):
+        self._prepare_and_stage(submit_after=True)
+
+    def prepare_and_upload_only(self):
+        """Prepare and stage a verified bundle; never call controller.submit."""
+        self._prepare_and_stage(submit_after=False)
+
+    def _prepare_and_stage(self, *, submit_after):
 
         import shlex
         import tempfile
@@ -1200,7 +1295,7 @@ class AF3SlurmWidget(QWidget):
             )
 
             if not self.ask(
-                "Confirm AF3 submission",
+                "Confirm AF3 submission" if submit_after else "Confirm AF3 transfer only",
                 f"Predictions: {len(jobs)}\\n"
                 f"HPC directory: {remote_root}\\n"
                 f"Partition: {resources.partition or 'default'}\\n"
@@ -1209,7 +1304,8 @@ class AF3SlurmWidget(QWidget):
                 f"Walltime: {resources.walltime}\\n"
                 f"GRES: {resources.gres}\\n\\n"
                 f"First AF3 command:\\n{shlex.join(argv)}\\n\\n"
-                "Prepare, verify and submit these jobs?",
+                + ("Prepare, verify and submit these jobs?" if submit_after
+                   else "Prepare and verify transfer only? No Slurm job will be submitted."),
             ):
                 return
 
@@ -1262,6 +1358,13 @@ class AF3SlurmWidget(QWidget):
             def staged(receipt):
 
                 self.bundle_uploaded(receipt)
+
+                if not submit_after:
+                    self.operation_status.setText(
+                        "Bundle verified; no job submitted. "
+                        "Use Submit to Slurm in Advanced submission when ready."
+                    )
+                    return
 
                 # submit() validates the bundle, checks Slurm
                 # and acquires the existing submission lock.

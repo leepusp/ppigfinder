@@ -82,7 +82,7 @@ def install_modular_gui_actions(window) -> None:
     except Exception:
         LOGGER.exception("Optional ppigfinder menu action could not be installed")
 
-    # Standalone AF3 is accessible from Run AlphaFold 3.
+    # Standalone AF3 is accessible from Submit AF3.
 
     try:
         from ppigfinder.ui.remote_connections_dialog import show_remote_connections_dialog
@@ -105,7 +105,7 @@ def install_modular_gui_actions(window) -> None:
 
         install_action_once(
             window,
-            menu_title="AlphaFold",
+            menu_title="System",
             action_text="Export AF3 Server JSON",
             attribute_name="_ppig_action_export_af3_server_json_installed",
             callback=export_selected_orfs_as_server_json,
@@ -113,7 +113,7 @@ def install_modular_gui_actions(window) -> None:
         )
         install_action_once(
             window,
-            menu_title="AlphaFold",
+            menu_title="System",
             action_text="Prepare Native AF3 JSON from Selected ORFs",
             attribute_name="_ppig_action_prepare_native_af3_installed",
             callback=prepare_selected_orfs_for_native_af3,
@@ -126,7 +126,7 @@ def install_modular_gui_actions(window) -> None:
 
         install_action_once(
             window,
-            menu_title="AlphaFold",
+            menu_title="System",
             action_text="Import AF3 Results Folder",
             attribute_name="_ppig_action_import_af3_results_folder_installed",
             callback=import_af3_results_folder,
@@ -140,7 +140,7 @@ def install_modular_gui_actions(window) -> None:
 
         install_action_once(
             window,
-            menu_title="AlphaFold",
+            menu_title="System",
             action_text="Export AF3 Results Table",
             attribute_name="_ppig_action_export_af3_results_table_installed",
             callback=export_af3_results_table,

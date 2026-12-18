@@ -8,7 +8,7 @@ test an SSH/SFTP session, upload one native AF3 JSON with SHA-256 readback,
 and download a single file with checksum verification. This standalone connection dialog does not submit
 prediction jobs.
 
-For remote AF3 execution, use **AlphaFold → Run AlphaFold 3**.
+For remote AF3 execution, use **Submit AF3**.
 The dedicated workflow supports Slurm resource discovery,
 verified bundle transfer, validation, submission, monitoring,
 cancellation, recovery and result download.
@@ -46,7 +46,7 @@ file under the profile's `remote_subdir/inputs/` and reads it back to verify the
 full SHA-256 checksum. The preview displays the associated wrapper command.
 **This preview is not a submit button**. Never execute it on an HPC login node;
 use an approved compute allocation or the dedicated
-Run AlphaFold 3 workflow.
+Submit AF3 workflow.
 
 **Download one result file** accepts a relative path inside the dedicated
 project directory (e.g. `results/run1/summary_confidences.json`). It refuses
@@ -120,7 +120,7 @@ must be validated for the selected transport.
 
 ## OpenSSH authentication and troubleshooting
 
-On Linux, WSL and macOS, the Run AlphaFold 3 workflow can use
+On Linux, WSL and macOS, the Submit AF3 workflow can use
 the system OpenSSH client and existing SSH configuration.
 
 Before connecting, verify standard SSH access and the
