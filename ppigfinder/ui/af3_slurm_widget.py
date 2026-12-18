@@ -239,13 +239,14 @@ class AF3SlurmWidget(QWidget):
 
         conn.addRow("Target", self.target)
 
-        text_field(conn, "username", "User (optional)")
-        text_field(conn, "host", "Server / SSH alias")
+        text_field(conn, "username", "User (optional)", "e.g. my username")
+        text_field(conn, "host", "Server / SSH alias", "e.g. research-hpc")
 
         port = text_field(
-            conn, "port", "Port", "0 = SSH configuration"
+            conn, "port", "Port (0 = SSH config / default 22)"
         )
         port.setText("0")
+        port.setToolTip("0 uses SSH configuration or the standard SSH port 22.")
 
         subdir = text_field(
             conn, "subdir", "HPC workspace inside home directory"
@@ -298,10 +299,13 @@ class AF3SlurmWidget(QWidget):
 
         inputs = group("JSON source", submit_layout)
 
-        buttons(inputs, [
+        input_buttons = buttons(inputs, [
             ("Load jobs from current session", self.load_session),
             ("Load JSON file(s) from disk", self.load_files),
         ])
+        input_buttons[1].setToolTip(
+            "Load individual JSON objects or files containing grouped JSON arrays."
+        )
 
         self.jobs_label = QLabel("0 jobs loaded")
         inputs.addRow(self.jobs_label)
@@ -475,9 +479,13 @@ class AF3SlurmWidget(QWidget):
             slurm, "cpus", "CPUs per task", 1, 4096
         )
 
-        number_field(
-            slurm, "jobs_per_task", "Predictions per task",
+        batch_size = number_field(
+            slurm, "jobs_per_task", "Predictions per task (batch size)",
             1, 10000
+        )
+        batch_size.setToolTip(
+            "Number of predictions processed sequentially by each Slurm array task. "
+            "This groups scheduler work, not native AF3 JSON objects."
         )
 
         number_field(
@@ -492,8 +500,25 @@ class AF3SlurmWidget(QWidget):
             self.prepare_and_submit
         )
 
-        # Keep the main submission action visible while resource fields scroll.
-        submit_page.addWidget(quick_submit)
+        # Keep the preview and main submission action visible while resource
+        # fields scroll. Both reuse the existing execution-controller methods.
+        self._preview_submit_button = QPushButton("Preview AF3 command")
+        self._preview_submit_button.clicked.connect(self.preview_runner_command)
+        self._preview_submit_button.setToolTip(
+            "Inspect the first prediction command; this does not activate "
+            "the environment or submit a job."
+        )
+        self._prepare_only_button = QPushButton("Upload only (SFTP)")
+        self._prepare_only_button.clicked.connect(self.prepare_and_upload_only)
+        self._prepare_only_button.setToolTip(
+            "Prepare and verify a new experiment bundle without submitting to Slurm."
+        )
+        footer = QHBoxLayout()
+        footer.addWidget(self._preview_submit_button)
+        footer.addWidget(self._prepare_only_button)
+        footer.addWidget(quick_submit, 1)
+        from ppigfinder.ui.wrapping_toolbar import wrap_toolbar
+        submit_page.addWidget(wrap_toolbar(footer))
 
         execution = group("Advanced submission / staging", submit_layout)
 
@@ -508,10 +533,13 @@ class AF3SlurmWidget(QWidget):
         staging_buttons = buttons(execution, [
             ("Export bundle", self.export_bundle),
             ("Open existing bundle", self.open_bundle),
-            ("Upload bundle", self.upload_bundle),
+            ("Upload bundle (no submission)", self.upload_bundle),
         ])
 
         self._stage_button = staging_buttons[2]
+        self._stage_button.setToolTip(
+            "Stage an exported bundle and verify its transfer, without submitting."
+        )
 
         buttons(execution, [
             ("Validate Slurm", self.validate_bundle),
@@ -534,9 +562,13 @@ class AF3SlurmWidget(QWidget):
         ])
 
         if self.import_results:
-            buttons(results, [
+            import_button = buttons(results, [
                 ("Import local AF3 results", self.import_results)
-            ])
+            ])[0]
+            import_button.setToolTip(
+                "Select the downloaded local results directory to import it. "
+                "Downloading alone does not automatically import predictions."
+            )
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
@@ -655,8 +687,12 @@ class AF3SlurmWidget(QWidget):
         )
 
         self._stage_button.setText(
-            "Stage bundle on HPC"
-            if current else "Upload bundle"
+            "Stage bundle (no submission)"
+            if current else "Upload bundle (no submission)"
+        )
+        self._prepare_only_button.setText(
+            "Stage only (no submission)"
+            if current else "Upload only (SFTP)"
         )
 
     def target_changed(self, *_):
@@ -1198,6 +1234,13 @@ class AF3SlurmWidget(QWidget):
         )
 
     def prepare_and_submit(self):
+        self._prepare_and_stage(submit_after=True)
+
+    def prepare_and_upload_only(self):
+        """Prepare and stage a verified bundle; never call controller.submit."""
+        self._prepare_and_stage(submit_after=False)
+
+    def _prepare_and_stage(self, *, submit_after):
 
         import shlex
         import tempfile
@@ -1252,7 +1295,7 @@ class AF3SlurmWidget(QWidget):
             )
 
             if not self.ask(
-                "Confirm AF3 submission",
+                "Confirm AF3 submission" if submit_after else "Confirm AF3 transfer only",
                 f"Predictions: {len(jobs)}\\n"
                 f"HPC directory: {remote_root}\\n"
                 f"Partition: {resources.partition or 'default'}\\n"
@@ -1261,7 +1304,8 @@ class AF3SlurmWidget(QWidget):
                 f"Walltime: {resources.walltime}\\n"
                 f"GRES: {resources.gres}\\n\\n"
                 f"First AF3 command:\\n{shlex.join(argv)}\\n\\n"
-                "Prepare, verify and submit these jobs?",
+                + ("Prepare, verify and submit these jobs?" if submit_after
+                   else "Prepare and verify transfer only? No Slurm job will be submitted."),
             ):
                 return
 
@@ -1314,6 +1358,13 @@ class AF3SlurmWidget(QWidget):
             def staged(receipt):
 
                 self.bundle_uploaded(receipt)
+
+                if not submit_after:
+                    self.operation_status.setText(
+                        "Bundle verified; no job submitted. "
+                        "Use Submit to Slurm in Advanced submission when ready."
+                    )
+                    return
 
                 # submit() validates the bundle, checks Slurm
                 # and acquires the existing submission lock.

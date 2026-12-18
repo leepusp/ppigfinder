@@ -273,3 +273,58 @@ def test_preview_does_not_truncate_submission_inputs(widget):
     assert len(widget.jobs) == 1001
     assert widget.jobs_table.rowCount() == 1000
     assert "first 1,000 shown" in widget.jobs_label.text()
+
+
+def test_submit_preview_and_stage_only_labels(app, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        AF3SlurmWidget, "preview_runner_command",
+        lambda self: calls.append("preview"),
+    )
+    widget = AF3SlurmWidget(lambda: [])
+    try:
+        assert widget.workflow_tabs.widget(1).isAncestorOf(widget._preview_submit_button)
+        widget._preview_submit_button.click()
+        assert calls == ["preview"]
+        assert widget._stage_button.text() == "Upload bundle (no submission)"
+        widget.target.setCurrentIndex(widget.target.findData("current"))
+        assert widget._stage_button.text() == "Stage bundle (no submission)"
+        assert widget.controller is None
+    finally:
+        widget.deleteLater()
+        app.processEvents()
+
+
+@pytest.mark.parametrize("target", ["remote", "current"])
+def test_prepare_only_does_not_submit(app, widget, monkeypatch, tmp_path, target):
+    widget.target.setCurrentIndex(widget.target.findData(target))
+    controller = configure(widget)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    questions = []
+    monkeypatch.setattr(
+        widget, "ask", lambda title, message: questions.append((title, message)) or True,
+    )
+    receipt = SimpleNamespace(remote_root="/test/hpc/test_experiment")
+    controller.upload_bundle.return_value = receipt
+
+    widget._prepare_only_button.click()
+    wait_for_operations(app, widget)
+
+    assert questions and questions[0][0] == "Confirm AF3 transfer only"
+    assert "No Slurm job will be submitted" in questions[0][1]
+    assert widget.bundle.root.is_dir()
+    assert widget.receipt is receipt
+    assert widget.value("job_id") == ""
+    assert "no job submitted" in widget.operation_status.text()
+    controller.upload_bundle.assert_called_once()
+    controller.submit.assert_not_called()
+
+
+def test_transfer_only_cancellation_preserves_local_state(widget, monkeypatch):
+    controller = configure(widget)
+    monkeypatch.setattr(widget, "ask", lambda *_: False)
+    widget.prepare_and_upload_only()
+    assert widget.bundle is None
+    assert widget.receipt is None
+    controller.upload_bundle.assert_not_called()
+    controller.submit.assert_not_called()

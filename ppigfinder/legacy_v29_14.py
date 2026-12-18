@@ -9705,6 +9705,8 @@ class ppigFinderApp(QMainWindow):
         sel_layout.setContentsMargins(4, 4, 4, 2)
         sel_layout.setSpacing(2)
 
+        from ppigfinder.ui.wrapping_toolbar import wrap_toolbar
+
         sb = QHBoxLayout()
         sb.setSpacing(4)
         for text, slot in [(t('af3_add_sel'), self._af3_add_selected),
@@ -9763,7 +9765,8 @@ class ppigFinderApp(QMainWindow):
         self._af3_sel_count = QLabel("0 ORFs selected")
         self._af3_sel_count.setStyleSheet("font-weight: bold;")
         sb.addWidget(self._af3_sel_count)
-        sel_layout.addLayout(sb)
+        self._af3_selection_toolbar = wrap_toolbar(sb)
+        sel_layout.addWidget(self._af3_selection_toolbar)
 
         self._af3_sel_table = QTableWidget()
         self._af3_sel_table.setColumnCount(6)
@@ -17398,6 +17401,10 @@ complexes that share the same architectural pattern.
                 "background:#FFF3CD;color:#856404;padding:8px;border-radius:4px;")
             lay.addWidget(warn)
 
+        from ppigfinder.ui.wrapping_toolbar import (
+            wrap_toolbar, keep_header_captions_visible,
+        )
+
         # ── Top toolbar ──────────────────────────────────────────
         top = QHBoxLayout()
         btn_load = QPushButton("📂 Load AF3 results directory")
@@ -17495,7 +17502,9 @@ complexes that share the same architectural pattern.
         self._af3a_status = QLabel("No results loaded")
         self._af3a_status.setStyleSheet("font-size:11px;color:#666;")
         top.addWidget(self._af3a_status)
-        lay.addLayout(top)
+        self._af3_results_toolbar = wrap_toolbar(
+            top, (1, 1, 2, 2, 2, 1, 3, 1, 1, 1))
+        lay.addWidget(self._af3_results_toolbar)
 
         # ── Motif detection toolbar (v1.16) ────────────────────────
         # A second compact toolbar dedicated to the 2-D interaction
@@ -17589,7 +17598,9 @@ complexes that share the same architectural pattern.
             "font-size:11px;color:#455A64;padding:0 4px;")
         motif_bar.addWidget(self._af3a_motif_count_lbl)
 
-        lay.addLayout(motif_bar)
+        self._af3_motif_toolbar = wrap_toolbar(
+            motif_bar, (1, 2, 2, 2, 2, 1, 1, 2, 1, 1, 1))
+        lay.addWidget(self._af3_motif_toolbar)
 
         # ── Explanatory info label (like AF3 mode description) ─────────
         # Shows a context-sensitive description based on which filter
@@ -17819,8 +17830,7 @@ complexes that share the same architectural pattern.
         self._af3a_table.horizontalHeader().setStretchLastSection(True)
         self._prepare_table(self._af3a_table)
         self._af3a_table.setSortingEnabled(True)
-        for i, cw in enumerate(_AF3_ANALYSIS_TABLE_COLUMN_WIDTHS):
-            self._af3a_table.setColumnWidth(i, cw)
+        keep_header_captions_visible(self._af3a_table, _AF3_ANALYSIS_TABLE_COLUMN_WIDTHS)
         self._af3a_table.selectionModel().selectionChanged.connect(
             self._af3a_on_select)
         self._af3a_table.cellDoubleClicked.connect(
@@ -23136,6 +23146,8 @@ complexes that share the same architectural pattern.
         lay.setContentsMargins(2, 2, 2, 2)
         lay.setSpacing(2)
 
+        from ppigfinder.ui.wrapping_toolbar import wrap_toolbar
+
         # ─ first toolbar row: metric + ORF-side + Refresh + exports ──────
         tb = QHBoxLayout()
         tb.setSpacing(6)
@@ -23214,7 +23226,8 @@ complexes that share the same architectural pattern.
         self._ppi_an_status = QLabel("Press Refresh on Genomic PPI Map first, then ⟳ Refresh here.")
         self._ppi_an_status.setStyleSheet("color:#085041;")
         tb.addWidget(self._ppi_an_status)
-        lay.addLayout(tb)
+        self._ppi_analysis_toolbar = wrap_toolbar(tb, (4, 2, 3, 1))
+        lay.addWidget(self._ppi_analysis_toolbar)
 
         # ─ second toolbar row: positive-set picker (ROC) ──────────────────
         tb2 = QHBoxLayout()
@@ -23235,7 +23248,7 @@ complexes that share the same architectural pattern.
         self._ppi_an_query_info.setStyleSheet("color:#404040;")
         tb2.addWidget(self._ppi_an_query_info)
         tb2.addStretch()
-        lay.addLayout(tb2)
+        lay.addWidget(wrap_toolbar(tb2, (2, 1)))
 
         # ─ sub-tabs ──────────────────────────────────────────────────────
         # v29.9.3 — X-axis dropdowns for the Correlative graph (third row)
@@ -23262,7 +23275,7 @@ complexes that share the same architectural pattern.
         self._ppi_an_xmetric.currentIndexChanged.connect(self._ppi_analysis_refresh)
         tb3.addWidget(self._ppi_an_xmetric)
         tb3.addStretch()
-        lay.addLayout(tb3)
+        lay.addWidget(wrap_toolbar(tb3, (4,)))
 
         self._ppi_an_subtabs = QTabWidget()
         self._ppi_an_subtabs.setDocumentMode(True)
@@ -23719,6 +23732,8 @@ complexes that share the same architectural pattern.
         lay.setContentsMargins(2, 2, 2, 2)
         lay.setSpacing(2)
 
+        from ppigfinder.ui.wrapping_toolbar import wrap_toolbar
+
         # ── toolbar ─────────────────────────────────────────────────────
         tb = QHBoxLayout()
         tb.setSpacing(4)
@@ -23793,7 +23808,8 @@ complexes that share the same architectural pattern.
             "font-weight:500;color:#1D9E75;")
         tb.addWidget(self._ppi_arc_count_lbl)
 
-        lay.addLayout(tb)
+        self._ppi_map_toolbar = wrap_toolbar(tb, (2, 2, 2, 3, 1))
+        lay.addWidget(self._ppi_map_toolbar)
 
         tb2 = QHBoxLayout()
         tb2.setSpacing(6)
@@ -23863,7 +23879,7 @@ complexes that share the same architectural pattern.
         self._ppi_thr_cpip.valueChanged.connect(self._ppi_thresholds_changed)
         tb2.addWidget(self._ppi_thr_cpip)
         tb2.addStretch()
-        lay.addLayout(tb2)
+        lay.addWidget(wrap_toolbar(tb2, (1, 1, 2, 2, 2, 2)))
 
         # ── info label (shows hovered/clicked arc) ───────────────────────
         self._ppi_arc_info_lbl = QLabel(
@@ -23918,8 +23934,7 @@ complexes that share the same architectural pattern.
             leg.addLayout(row)
         leg.addStretch()
 
-        leg_widget = QWidget()
-        leg_widget.setLayout(leg)
+        leg_widget = wrap_toolbar(leg)
         leg_widget.setStyleSheet(
             "background:var(--color-background-secondary);"
             "border-top:0.5px solid #ddd;padding:3px 0;")

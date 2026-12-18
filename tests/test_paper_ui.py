@@ -40,3 +40,83 @@ def test_classic_navigation_and_job_builder(monkeypatch, tmp_path):
     finally:
         window.deleteLater()
         app.processEvents()
+
+
+def test_protocol_toolbars_wrap_without_squeezing_controls(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    from ppigfinder.legacy_v29_14 import ppigFinderApp
+    from ppigfinder.ui.wrapping_toolbar import WrappingToolbar
+    from ppigfinder.ui.text_fallback import apply_text_fallback_to_window
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    window = ppigFinderApp()
+    try:
+        apply_text_fallback_to_window(window)
+        window.show()
+        labels = {"AlphaFold", "Interaction results", "Genomic PPI map", "PPI Analysis"}
+        checked = set()
+        for width, height in ((1500, 900), (1920, 1080)):
+            window.resize(width, height)
+            app.processEvents()
+            for index in range(window._tabs.count()):
+                label = window._right_view_label(index)
+                if label not in labels:
+                    continue
+                window._tabs.setCurrentIndex(index)
+                for _ in range(5):
+                    app.processEvents()
+                view = window._tabs.widget(index)
+                toolbars = view.findChildren(WrappingToolbar)
+                assert toolbars, label
+                for toolbar in toolbars:
+                    assert toolbar.isVisible(), label
+                    positions = []
+                    for j in range(toolbar.flow.count()):
+                        item = toolbar.flow.itemAt(j)
+                        if item.isEmpty():
+                            continue
+                        geometry = item.geometry()
+                        assert toolbar.rect().contains(geometry), (label, geometry)
+                        assert not any(geometry.intersects(old) for old in positions)
+                        positions.append(geometry)
+                    for button in toolbar.findChildren(QtWidgets.QPushButton):
+                        if button.isVisible():
+                            assert button.width() >= button.sizeHint().width(), button.text()
+                checked.add(label)
+        assert checked == labels
+        header = window._af3a_table.horizontalHeader()
+        for index in range(header.count()):
+            assert header.sectionSize(index) >= header.sectionSizeHint(index)
+    finally:
+        window.deleteLater()
+        app.processEvents()
+
+
+def test_wrapping_preserves_widget_identity_and_reflows():
+    from ppigfinder.ui.wrapping_toolbar import wrap_toolbar
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    row = QtWidgets.QHBoxLayout()
+    buttons = [QtWidgets.QPushButton(f"Action {i}") for i in range(5)]
+    for button in buttons:
+        row.addWidget(button)
+    toolbar = wrap_toolbar(row, (2, 1, 2))
+    try:
+        toolbar.resize(950, 120)
+        toolbar.show()
+        app.processEvents()
+        wide_height = toolbar.flow.heightForWidth(toolbar.width())
+        toolbar.resize(300, 120)
+        for _ in range(3):
+            app.processEvents()
+        narrow_height = toolbar.flow.heightForWidth(toolbar.width())
+        assert narrow_height > wide_height
+        assert set(toolbar.findChildren(QtWidgets.QPushButton)) == set(buttons)
+        assert all(button.width() >= button.sizeHint().width() for button in buttons)
+        clicks = []
+        buttons[2].clicked.connect(lambda: clicks.append(True))
+        buttons[2].click()
+        assert clicks == [True]
+    finally:
+        toolbar.deleteLater()
+        app.processEvents()
