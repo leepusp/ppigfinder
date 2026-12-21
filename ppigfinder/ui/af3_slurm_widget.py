@@ -1184,7 +1184,7 @@ class AF3SlurmWidget(QWidget):
                 else "First prediction command preview"
             )
 
-            message = heading + "\\n\\n" + shlex.join(argv)
+            message = heading + "\n\n" + shlex.join(argv)
 
             self.report(message)
 
@@ -1306,14 +1306,14 @@ class AF3SlurmWidget(QWidget):
 
             if not self.ask(
                 "Confirm AF3 submission" if submit_after else "Confirm AF3 transfer only",
-                f"Predictions: {len(jobs)}\\n"
-                f"HPC directory: {remote_root}\\n"
-                f"Partition: {resources.partition or 'default'}\\n"
-                f"CPUs: {resources.cpus}\\n"
-                f"Memory: {resources.memory}\\n"
-                f"Walltime: {resources.walltime}\\n"
-                f"GRES: {resources.gres}\\n\\n"
-                f"First AF3 command:\\n{shlex.join(argv)}\\n\\n"
+                f"Predictions: {len(jobs)}\n"
+                f"HPC directory: {remote_root}\n"
+                f"Partition: {resources.partition or 'default'}\n"
+                f"CPUs: {resources.cpus}\n"
+                f"Memory: {resources.memory}\n"
+                f"Walltime: {resources.walltime}\n"
+                f"GRES: {resources.gres}\n\n"
+                f"First AF3 command:\n{shlex.join(argv)}\n\n"
                 + ("Prepare, verify and submit these jobs?" if submit_after
                    else "Prepare and verify transfer only? No Slurm job will be submitted."),
             ):

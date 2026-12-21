@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- AF3 server panel: the submission confirmation and command preview now show
+  real line breaks (they printed a literal `\n`), and the empty-memory error
+  says where to fill Memory.
 - Monitor tab: added a status table with job/task ID, state, exit code,
   elapsed time and outcome. Success requires COMPLETED with exit code 0:0.
 - Fixed HMMER searches through WSL on Windows (`exec: : not found`): wsl.exe

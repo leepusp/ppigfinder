@@ -66,7 +66,10 @@ def _validate_resources(config: AF3SlurmConfig) -> None:
         config.memory,
         re.IGNORECASE,
     ):
-        raise ValueError("Invalid Slurm memory request")
+        raise ValueError(
+            "Invalid Slurm memory request: fill Memory in the Submit jobs tab "
+            "(for example 128G)"
+        )
 
     if not re.fullmatch(
         r"(?:[0-9]+-)?[0-9]+:[0-5][0-9]:[0-5][0-9]",
