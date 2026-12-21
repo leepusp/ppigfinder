@@ -189,6 +189,7 @@ class OpenSSHTransport(SSHTransport):
         runtime.chmod(0o700)
         self._socket_path = str(runtime / "master.sock")
         argv = self._base_argv() + ["-o", "ControlMaster=yes", "-o", "ControlPersist=no",
+                                    "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=6",
                                     "-o", f"ConnectTimeout={max(3, int(self.timeout))}",
                                     "-o", "ConnectionAttempts=1"]
         if self._password is not None:

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Remote connections: send SSH keepalive packets (Paramiko and OpenSSH) so a
+  large bundle prepared locally does not end with `OSError: Socket is closed`.
 - AF3 server panel: the submission confirmation and command preview now show
   real line breaks (they printed a literal `\n`), and the empty-memory error
   says where to fill Memory.

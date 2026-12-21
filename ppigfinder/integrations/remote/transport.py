@@ -134,6 +134,11 @@ class SSHTransport:
                 timeout=self.timeout,
                 auth_timeout=self.timeout, banner_timeout=self.timeout,
             )
+            # Keep the connection alive while a large bundle is prepared
+            # locally; idle links are otherwise dropped ("Socket is closed").
+            ssh_transport = getattr(client, "get_transport", lambda: None)()
+            if ssh_transport is not None:
+                ssh_transport.set_keepalive(30)
             sftp = client.open_sftp()
             remote_home = sftp.normalize(".")
             if not remote_home.startswith("/"):
