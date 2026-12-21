@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- AF3 server panel: example values in the empty Slurm fields (partition, memory,
+  walltime, GRES), a visible example line, and explanatory hover text for the
+  load/export/upload/submit buttons.
 - AF3 server panel: hover help on the connection and Slurm fields (examples for
   memory, GRES, partition, batch size). The generic "Use the dropdown..." balloon
   now appears only on the right-panel selector instead of covering the whole view.

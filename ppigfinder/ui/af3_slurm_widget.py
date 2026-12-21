@@ -60,6 +60,20 @@ from ppigfinder.integrations.remote.af3_slurm_local import (
 )
 
 
+BUTTON_HELP = {
+    "Load jobs from current session": (
+        "Loads every prediction job built in this ppigfinder session "
+        "(it can be thousands). To test with a single prediction use "
+        "'Load JSON file(s) from disk'."
+    ),
+    "Export bundle": "Writes the job files and Slurm scripts to a local folder without connecting.",
+    "Open existing bundle": "Reuses a bundle that was exported earlier.",
+    "Upload bundle (no submission)": "Sends the bundle to the cluster and verifies it, but starts no job.",
+    "Validate Slurm": "Checks the uploaded bundle and its Slurm script without submitting it.",
+    "Submit to Slurm": "Submits the bundle that was already uploaded and verified.",
+}
+
+
 class OperationWorker(QThread):
 
     def __init__(self, operation, parent=None):
@@ -203,7 +217,7 @@ class AF3SlurmWidget(QWidget):
             for index, (title, action) in enumerate(actions):
 
                 button = QPushButton(title)
-                button.setToolTip(title)
+                button.setToolTip(BUTTON_HELP.get(title, title))
                 button.clicked.connect(action)
 
                 row = index // 2
@@ -468,13 +482,25 @@ class AF3SlurmWidget(QWidget):
         self.partition.setEditable(True)
         self.partition.addItem("")
 
+        self.partition.lineEdit().setPlaceholderText("e.g. max50")
+
         slurm.addRow("Partition / queue", self.partition)
 
-        text_field(slurm, "account", "Account (optional)")
-        text_field(slurm, "qos", "QoS (optional)")
-        text_field(slurm, "memory", "Memory", "e.g. 32G")
-        text_field(slurm, "walltime", "Walltime", "HH:MM:SS")
-        text_field(slurm, "gres", "GPU / GRES", "e.g. gpu:1")
+        text_field(slurm, "account", "Account (optional)", "optional, e.g. chucklab")
+        text_field(slurm, "qos", "QoS (optional)", "optional, usually empty")
+        text_field(slurm, "memory", "Memory", "e.g. 128G")
+        text_field(slurm, "walltime", "Walltime", "e.g. 04:00:00  (HH:MM:SS)")
+        text_field(slurm, "gres", "GPU / GRES", "e.g. shard:10  (or gpu:1)")
+
+        example = QLabel(
+            "Example (davinci, one prediction): partition max50 \u00b7 memory 128G "
+            "\u00b7 walltime 04:00:00 \u00b7 GRES shard:10 \u00b7 CPUs 8. "
+            "For thousands of predictions raise 'Predictions per task' so the "
+            "array has at most 1000 tasks."
+        )
+        example.setWordWrap(True)
+        example.setStyleSheet("color: #555;")
+        slurm.addRow(example)
 
         number_field(
             slurm, "cpus", "CPUs per task", 1, 4096
