@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- AF3 server panel: hover help on the connection and Slurm fields (examples for
+  memory, GRES, partition, batch size). The generic "Use the dropdown..." balloon
+  now appears only on the right-panel selector instead of covering the whole view.
 - Remote connections: send SSH keepalive packets (Paramiko and OpenSSH) so a
   large bundle prepared locally does not end with `OSError: Socket is closed`.
 - AF3 server panel: the submission confirmation and command preview now show

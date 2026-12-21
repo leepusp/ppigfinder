@@ -8848,7 +8848,13 @@ class ppigFinderApp(QMainWindow):
         container_layout = QVBoxLayout(container)
         container_layout.setContentsMargins(0, 0, 0, 0)
         container_layout.setSpacing(6)
-        container_layout.addWidget(self._create_right_navigation_bar())
+        _right_nav = self._create_right_navigation_bar()
+        _right_nav.setToolTip(
+            "Use the dropdown to choose a view, or View actions to detach "
+            "the current view into a separate window.\n"
+            "Tip: double-click an empty area of a view to pop it out into "
+            "its own window.")
+        container_layout.addWidget(_right_nav)
 
         # DetachableTabWidget lets users tear off any tab into a
         # free-floating, resizable window. The tab bar is intentionally
@@ -8860,11 +8866,6 @@ class ppigFinderApp(QMainWindow):
         self._tabs.setUsesScrollButtons(True)
         self._tabs.setElideMode(
             Qt.TextElideMode.ElideRight if QT_VERSION == 6 else Qt.ElideRight)
-        self._tabs.setToolTip(
-            "Use the dropdown to choose a view, or View actions to detach "
-            "the current view into a separate window.\n"
-            "Tip: double-click an empty area of a view to pop it out into "
-            "its own window.")
         self._tabs.tabBar().hide()
         self._tabs.currentChanged.connect(self._on_right_tab_changed)
 

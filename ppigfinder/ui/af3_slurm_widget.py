@@ -639,6 +639,48 @@ class AF3SlurmWidget(QWidget):
         )
 
         self.update_target_fields()
+        self._apply_help_tips()
+
+    # Short, task-oriented help shown when the mouse rests on a field.
+    # Examples match the davinci setup validated for ppigfinder.
+    HELP_TIPS = {
+        "host": "Cluster address, for example davinci.icb.usp.br.",
+        "username": "Your login on the cluster.",
+        "port": "0 uses your SSH configuration or the standard port 22.",
+        "remote_root": "Folder inside your home on the cluster where experiments are stored.",
+        "password": "Typed only here; it is never saved or sent to anyone else.",
+        "custom_command": (
+            "Full AF3 command template. Example for davinci:\n"
+            "af3 --json-path {json_path} --job-name {job_name} "
+            "--workdir {output_dir} --stage all --executor local\n"
+            "Keep --executor local: ppigfinder already submits the Slurm job."
+        ),
+        "activation": "Optional. Absolute path of a script that loads the AF3 module. Leave empty if 'af3' already works over ssh.",
+        "partition": "Slurm partition, written without spaces (example: max50).",
+        "memory": "Required. Memory per task (example: 128G).",
+        "walltime": "Required. Time limit per task as HH:MM:SS or D-HH:MM:SS (example: 04:00:00).",
+        "gres": "Required. GPU request exactly as Slurm expects it (example: shard:10).",
+        "cpus": "CPUs per task (example: 8).",
+        "jobs_per_task": (
+            "How many predictions each Slurm array task runs one after the other. "
+            "Raise it for many jobs: 4302 predictions with 10 per task make 431 tasks. "
+            "Walltime must cover all predictions in one task."
+        ),
+        "max_concurrent": "How many array tasks may run at the same time (the %N of --array).",
+        "experiment": "Name of this experiment; it becomes a folder on the cluster.",
+    }
+
+    def _apply_help_tips(self):
+
+        for key, text in self.HELP_TIPS.items():
+
+            widget = (
+                self.partition if key == "partition"
+                else self.fields.get(key)
+            )
+
+            if widget is not None:
+                widget.setToolTip(text)
 
     def update_experiment_path(self, *_):
 
