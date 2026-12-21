@@ -1093,6 +1093,7 @@ except ImportError:
 # ═══════════════════════════════════════════════════════════════
 
 from ppigfinder.infrastructure.backends import refresh_backends as detect_backends
+from ppigfinder.infrastructure.backends import wsl_bash_command
 
 BACKENDS = detect_backends(detailed=True)
 
@@ -2627,8 +2628,8 @@ class AdvancedORFAnalyzer:
             if progress_cb:
                 progress_cb("Indexing library with hmmpress (one-time)…")
             if use_wsl:
-                cmd = ['wsl', 'bash', '-c',
-                       f'hmmpress -f "{self._to_wsl_path(lib_path)}"']
+                cmd = wsl_bash_command(
+                    ['hmmpress', '-f', self._to_wsl_path(lib_path)])
             else:
                 cmd = ['hmmpress', '-f', lib_path]
             try:
@@ -2745,11 +2746,12 @@ class AdvancedORFAnalyzer:
                             f"(hmmscan, {cpu} CPU)… this can take a while.")
 
             if use_wsl:
-                hmm_cmd = (f'hmmscan -o "{self._to_wsl_path(report)}" --noali '
-                           f'--domtblout "{self._to_wsl_path(domtbl)}" {thresh_flag} '
-                           f'--cpu {cpu} "{self._to_wsl_path(pressed)}" '
-                           f'"{self._to_wsl_path(sfile)}"')
-                cmd = ['wsl', 'bash', '-c', hmm_cmd]
+                cmd = wsl_bash_command(
+                    ['hmmscan', '-o', self._to_wsl_path(report), '--noali',
+                     '--domtblout', self._to_wsl_path(domtbl)]
+                    + (['--cut_ga'] if use_cut_ga else ['-E', str(evalue)])
+                    + ['--cpu', str(cpu), self._to_wsl_path(pressed),
+                       self._to_wsl_path(sfile)])
             else:
                 cmd = ['hmmscan', '-o', report, '--noali', '--domtblout', domtbl]
                 if use_cut_ga:
@@ -2899,13 +2901,13 @@ class AdvancedORFAnalyzer:
             # Stockholm alignment; -o sends the main report to a file so the
             # stdout pipe never fills.
             if use_wsl:
-                hmm_cmd = (f'hmmsearch -o "{self._to_wsl_path(report)}" '
-                           f'--domtblout "{self._to_wsl_path(domtbl)}" '
-                           f'-A "{self._to_wsl_path(aln)}" '
-                           f'{"--cut_ga" if use_cut_ga else f"-E {evalue}"} '
-                           f'--cpu {cpu} "{self._to_wsl_path(hmm_path)}" '
-                           f'"{self._to_wsl_path(sfile)}"')
-                cmd = ['wsl', 'bash', '-c', hmm_cmd]
+                cmd = wsl_bash_command(
+                    ['hmmsearch', '-o', self._to_wsl_path(report),
+                     '--domtblout', self._to_wsl_path(domtbl),
+                     '-A', self._to_wsl_path(aln)]
+                    + (['--cut_ga'] if use_cut_ga else ['-E', str(evalue)])
+                    + ['--cpu', str(cpu), self._to_wsl_path(hmm_path),
+                       self._to_wsl_path(sfile)])
             else:
                 cmd = ['hmmsearch', '-o', report, '--domtblout', domtbl, '-A', aln]
                 if use_cut_ga:
@@ -3043,12 +3045,12 @@ class AdvancedORFAnalyzer:
                 wsl_domtbl  = to_wsl_path(domtbl_file)
                 wsl_aln     = to_wsl_path(aln_file)
 
-                cmd = ['wsl', 'bash', '-lc', 'exec "$@"', 'ppigfinder-hmmsearch',
-                       'hmmsearch', '--domtblout', wsl_domtbl, '-A', wsl_aln,
-                       '-E', str(hmm_evalue), '--domE', str(dom_evalue)]
+                wsl_args = ['hmmsearch', '--domtblout', wsl_domtbl, '-A', wsl_aln,
+                            '-E', str(hmm_evalue), '--domE', str(dom_evalue)]
                 if hmm_score is not None:
-                    cmd.extend(['-T', str(hmm_score)])
-                cmd.extend([wsl_hmm, wsl_sfile])
+                    wsl_args.extend(['-T', str(hmm_score)])
+                wsl_args.extend([wsl_hmm, wsl_sfile])
+                cmd = wsl_bash_command(wsl_args)
             else:
                 cmd = ['hmmsearch',
                        '--domtblout', domtbl_file,

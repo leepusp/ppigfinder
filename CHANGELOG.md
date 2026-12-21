@@ -4,6 +4,9 @@
 
 - Monitor tab: added a status table with job/task ID, state, exit code,
   elapsed time and outcome. Success requires COMPLETED with exit code 0:0.
+- Fixed HMMER searches through WSL on Windows (`exec: : not found`): wsl.exe
+  handed the command line to the distribution's default shell, which expanded
+  `$@` before bash saw it. Commands now use `wsl --exec` with one quoted string.
 - Documentation: removed PBS/LSF support claims (not implemented) and a
   reference to a missing interface module; updated version labels.
 

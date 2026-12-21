@@ -7,6 +7,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from ppigfinder.infrastructure.backends import wsl_bash_command
 from ppigfinder.legacy_v29_14 import AdvancedORFAnalyzer, BACKENDS
 
 
@@ -28,8 +29,8 @@ def main():
                     ["wsl", "--exec", "wslpath", "-a", str(path)], text=True, timeout=20,
                 ).strip()
 
-            command = ["wsl", "bash", "-lc", 'exec "$@"', "ppigfinder-hmmbuild",
-                       "hmmbuild", "--amino", wsl_path(profile), wsl_path(alignment)]
+            command = wsl_bash_command(
+                ["hmmbuild", "--amino", wsl_path(profile), wsl_path(alignment)])
         else:
             command = ["hmmbuild", "--amino", str(profile), str(alignment)]
         subprocess.run(command, check=True, timeout=60, capture_output=True, text=True)

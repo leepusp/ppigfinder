@@ -10,6 +10,7 @@ requested explicitly with detailed=True.
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,17 @@ except Exception:
     paramiko = None
     PARAMIKO_AVAILABLE = False
     PARAMIKO_VERSION = None
+
+
+def wsl_bash_command(argv: list[str]) -> list[str]:
+    """Build a ``wsl.exe`` command that runs ``argv`` in a WSL login shell.
+
+    ``--exec`` stops wsl.exe from handing the Windows command line to the
+    distribution's default shell, which would re-parse quotes and expand
+    ``$@`` or ``$VAR`` before bash sees them. The program and its arguments
+    travel as one shell-quoted string, so paths with spaces stay intact.
+    """
+    return ["wsl", "--exec", "bash", "-lc", shlex.join(str(a) for a in argv)]
 
 
 def _bundled_tools_dir() -> Path | None:
@@ -105,7 +117,7 @@ def _detect_executable(
     if detailed and os.name == "nt":
         try:
             result = subprocess.run(
-                ["wsl", "bash", "-lc", f"command -v {command}"],
+                wsl_bash_command(["command", "-v", command]),
                 capture_output=True,
                 text=True,
                 timeout=3,
