@@ -41,7 +41,7 @@ duplicate Zenodo record.
 8. Update documentation and citation metadata on main
    without moving previously published tags.
 
-Keep the five software creators, affiliations, licence
+Keep the four software creators, affiliations, licence
 and preprint relation aligned.
 
 Do not invent ORCIDs, funding or community identifiers.
