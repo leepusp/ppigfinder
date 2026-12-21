@@ -13,7 +13,6 @@ authors = [
     { name = "Gabriel Umaji Oka" },
     { name = "Camilla Adan" },
     { name = "Celso Vítor Alves Queiroz Calomeno", email = "celsovitor.cvc@gmail.com" },
-    { name = "Chuck Shaker Farah" },
     { name = "Robson Francisco de Souza", email = "rfsouza@usp.br" },
 ]
 dependencies = [
