@@ -162,6 +162,83 @@ class RemoteAF3SlurmTests(unittest.TestCase):
 
         self.controller.verify.assert_called_once()
 
+    def test_large_bundle_uploads_as_one_archive(self):
+
+        import shutil
+        import tarfile
+
+        big = self.root / "big"
+
+        jobs = [{
+            "name": f"pair_{i}",
+            "sequences": [
+                {"proteinChain": {"sequence": "ACDEFG", "count": 1}},
+                {"proteinChain": {"sequence": "HIKLMN", "count": 1}},
+            ],
+        } for i in range(250)]
+
+        write_af3_slurm_bundle(
+            jobs,
+            big,
+            "/remote/project/bigexp",
+            AF3RunnerConfig(
+                mode="official",
+                python="/opt/python",
+                script="/opt/run_alphafold.py",
+                model_dir="/data/models",
+                db_dir="/data/db",
+            ),
+            AF3SlurmConfig(
+                cpus=4, memory="16G", walltime="02:00:00",
+                gres="gpu:1", jobs_per_task=5,
+            ),
+        )
+
+        self.controller.verify = Mock()
+        sent = {}
+
+        def fake_put(source, destination, confirm=True):
+            copy = self.root / "received.tar.gz"
+            shutil.copy(source, copy)
+            sent["destination"] = destination
+
+        self.sftp.put.side_effect = fake_put
+        self.run.return_value = self.result()
+
+        receipt = self.controller.upload_bundle(big, "bigexp")
+
+        self.assertEqual(self.sftp.put.call_count, 1)
+        self.assertEqual(
+            sent["destination"],
+            "/remote/project/bigexp/.ppigfinder_bundle_upload.tar.gz",
+        )
+        self.assertEqual(receipt.job_count, 250)
+
+        argv = self.run.call_args.args[0]
+        self.assertEqual(argv[:2], ["tar", "-xzf"])
+        self.assertIn("--no-same-owner", argv)
+
+        self.sftp.remove.assert_called_once_with(sent["destination"])
+        self.controller.verify.assert_called_once()
+
+        _, files = _read_bundle(big)
+
+        with tarfile.open(self.root / "received.tar.gz") as tar:
+            names = tar.getnames()
+
+        self.assertEqual(sorted(names), sorted(files))
+
+        for name in names:
+            self.assertFalse(name.startswith("/") or ".." in name)
+
+    def test_small_bundle_keeps_per_file_upload(self):
+
+        self.controller.verify = Mock()
+        self.controller.upload_bundle(self.local, "experiment")
+
+        self.assertGreater(self.sftp.put.call_count, 1)
+        self.sftp.remove.assert_not_called()
+
     def test_existing_remote_bundle_rejected(self):
 
         self.sftp.mkdir.side_effect = FileExistsError()

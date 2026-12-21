@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Remote upload: bundles with 200 or more files are sent as one `.tar.gz`, unpacked
+  on the cluster and still verified file by file with `SHA256SUMS` (thousands of
+  per-file SFTP transfers were slow and fragile). Local workspaces are unchanged.
 - AF3 server panel: example values in the empty Slurm fields (partition, memory,
   walltime, GRES), a visible example line, and explanatory hover text for the
   load/export/upload/submit buttons.

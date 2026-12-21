@@ -170,6 +170,8 @@ def require_slurm():
 class LocalAF3Slurm(RemoteAF3Slurm):
     """Shared bundle lifecycle using the current filesystem."""
 
+    archive_uploads = False
+
     def __init__(self, workspace, *, run=None):
 
         super().__init__(

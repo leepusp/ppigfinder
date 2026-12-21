@@ -14,6 +14,8 @@ import posixpath
 import re
 import shlex
 import subprocess
+import tarfile
+import tempfile
 import time
 
 from .transport import SSHTransport, RemoteConnectionError
@@ -21,6 +23,10 @@ from .openssh import OpenSSHTransport
 from .profiles import safe_relative_path
 
 from ppigfinder.hpc.slurm import SlurmAdapter
+
+
+# Bundles with at least this many files travel as one archive.
+ARCHIVE_UPLOAD_MIN_FILES = 200
 
 
 def execute_remote(
@@ -244,6 +250,9 @@ def _read_bundle(root: Path):
 
 class RemoteAF3Slurm:
 
+    # A local workspace copies files directly; only SSH links use archives.
+    archive_uploads = True
+
     def __init__(
         self,
         transport,
@@ -363,13 +372,23 @@ class RemoteAF3Slurm:
                     posixpath.join(remote, relative)
                 )
 
-            for relative in files:
+            if (
+                self.archive_uploads
+                and len(files) >= ARCHIVE_UPLOAD_MIN_FILES
+            ):
+                # Thousands of small files over SFTP are slow and keep the
+                # link busy for a long time. Send one archive and unpack it
+                # inside the new experiment folder; verify() below still
+                # checks every file against SHA256SUMS.
+                self._upload_as_archive(sftp, root, remote, files)
+            else:
+                for relative in files:
 
-                sftp.put(
-                    str(root / relative),
-                    posixpath.join(remote, relative),
-                    confirm=True,
-                )
+                    sftp.put(
+                        str(root / relative),
+                        posixpath.join(remote, relative),
+                        confirm=True,
+                    )
 
             receipt = RemoteBundleReceipt(
                 remote_root=remote,
@@ -393,6 +412,47 @@ class RemoteAF3Slurm:
                 f"Bundle upload incomplete at {remote}. "
                 "Inspect it before retrying."
             ) from exc
+
+    def _upload_as_archive(self, sftp, root, remote, files):
+
+        archive_name = ".ppigfinder_bundle_upload.tar.gz"
+        remote_archive = posixpath.join(remote, archive_name)
+
+        with tempfile.TemporaryDirectory(
+            prefix="ppig-archive-"
+        ) as scratch:
+
+            local_archive = Path(scratch) / archive_name
+
+            with tarfile.open(local_archive, "w:gz") as tar:
+
+                for relative in files:
+                    tar.add(
+                        root / relative,
+                        arcname=relative,
+                        recursive=False,
+                    )
+
+            sftp.put(
+                str(local_archive),
+                remote_archive,
+                confirm=True,
+            )
+
+        self._checked(
+            [
+                "tar",
+                "-xzf",
+                remote_archive,
+                "-C",
+                remote,
+                "--no-same-owner",
+            ],
+            timeout=1800,
+        )
+
+        # Only the single archive created above is removed.
+        sftp.remove(remote_archive)
 
     def verify(self, receipt):
 
