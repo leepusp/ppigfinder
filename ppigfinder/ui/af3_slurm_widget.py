@@ -32,6 +32,7 @@ except ImportError:
     )
 
 from ppigfinder.integrations.af3.runner import AF3RunnerConfig
+from ppigfinder.integrations.remote.af3_slurm_status import status_rows
 from ppigfinder.integrations.af3.job_adapter import (
     normalize_protein_jobs,
 )
@@ -569,6 +570,15 @@ class AF3SlurmWidget(QWidget):
                 "Select the downloaded local results directory to import it. "
                 "Downloading alone does not automatically import predictions."
             )
+
+        self.status_table = QTableWidget(0, 5)
+        self.status_table.setHorizontalHeaderLabels(
+            ["Job / task ID", "State", "Exit code", "Elapsed", "Outcome"]
+        )
+        self.status_table.setEditTriggers(no_edit.NoEditTriggers)
+        self.status_table.horizontalHeader().setStretchLastSection(True)
+        self.status_table.setMinimumHeight(140)
+        monitor_layout.addWidget(self.status_table, 1)
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
@@ -1568,10 +1578,26 @@ class AF3SlurmWidget(QWidget):
 
         self.launch(
             lambda: controller.array_status(job_id),
-            lambda result: self.report(
-                json.dumps(result, indent=2)
-            ),
+            self.show_status,
         )
+
+    def show_status(self, result):
+
+        rows = status_rows(result)
+        self.status_table.setRowCount(len(rows))
+
+        for index, row in enumerate(rows):
+            for column, key in enumerate(
+                ("job_id", "state", "exit_code", "elapsed", "outcome")
+            ):
+                self.status_table.setItem(
+                    index, column, QTableWidgetItem(row[key])
+                )
+
+        self.status_table.resizeColumnsToContents()
+
+        # Raw scheduler output stays in the log for troubleshooting.
+        self.report(json.dumps(result, indent=2))
 
     def cancel_array(self):
 

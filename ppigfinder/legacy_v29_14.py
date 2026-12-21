@@ -2,7 +2,7 @@
 """
 ppigfinder — Protein-Protein Interaction Genomic Finder
 ========================================================
-Version  : 2.9.14 — v29.14
+Version  : 2.10.0 — v29.14
 Released : 2026
 License  : MIT (see LICENSE section below)
 
@@ -14,8 +14,8 @@ raw nucleotide sequence (FASTA, GenBank or SnapGene), the tool identifies
 all open reading frames (ORFs), annotates them through homology search
 (BLASTp) and Hidden Markov Model (HMM) profile scanning, visualises them
 on an interactive genomic map, and generates AlphaFold 3 (AF3) batch jobs
-for structural interaction prediction.  Jobs can be submitted to any
-remote HPC cluster (SLURM, PBS, LSF) directly from the GUI via SSH/SFTP.
+for structural interaction prediction.  Jobs can be submitted to a
+Slurm cluster from the GUI, directly on the cluster or via SSH/SFTP.
 
 MAIN FEATURES
 -------------
@@ -48,8 +48,8 @@ MAIN FEATURES
         whole-genome interactome, and manual multi-chain complexes
       – optional token-limited fragmentation of oversized pairs into
         overlapping, coordinate-preserving residue windows
-  • HPC server integration: SSH/SFTP upload and submission to SLURM,
-    PBS/Torque or LSF schedulers; job monitoring and result download
+  • HPC server integration: SSH/SFTP upload and submission to Slurm;
+    job monitoring and result download (PBS and LSF are not supported)
   • AF3 table results (Interaction Results tab):
       – PAE heatmap (ChimeraX colour scheme) and pLDDT plots
       – Global and focal inter-chain metrics: ipTM, ptm, ranking_score,

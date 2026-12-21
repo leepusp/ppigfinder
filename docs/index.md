@@ -73,7 +73,7 @@ A project-oriented desktop application for ORF prediction, functional annotation
 
 </div>
 
-*Screenshots reproduced from the supplied **v2.2 user guide**. Navigation and controls may differ in the imported v2.9.14 code.*
+*Screenshots reproduced from the supplied **v2.2 user guide**. Navigation and controls may differ in the current v2.10.0 application.*
 
 ## Publication and software citation
 

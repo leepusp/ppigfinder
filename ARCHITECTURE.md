@@ -60,7 +60,7 @@ AlphaFold 3 workflows:
 Remote cluster integration:
 - SSH/SFTP
 - file transfer
-- SLURM/PBS/LSF schedulers
+- Slurm scheduler (PBS and LSF are not implemented)
 - job monitoring
 - cluster profiles defined by the user
 

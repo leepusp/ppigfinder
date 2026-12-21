@@ -582,7 +582,7 @@ class RemoteAF3Slurm:
                 "--noheader",
                 "--parsable2",
                 f"--jobs={job_id}",
-                "--format=JobIDRaw,State%40,ExitCode",
+                "--format=JobID,State%40,ExitCode,Elapsed",
             ],
             timeout=30,
         )
@@ -596,12 +596,13 @@ class RemoteAF3Slurm:
                 if not line.strip():
                     continue
 
-                jid, state, code = line.split("|", 2)
+                jid, state, code, *rest = line.split("|")
 
                 accounted.append({
                     "job_id": jid.strip(),
                     "state": state.strip(),
                     "exit_code": code.strip(),
+                    "elapsed": rest[0].strip() if rest else "",
                 })
 
         return {

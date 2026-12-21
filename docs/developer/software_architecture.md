@@ -12,24 +12,6 @@ main.py
 
 The file `ppigfinder/legacy_v29_14.py` contains the current complete working interface. It is preserved during the refactor and should not be modified unless necessary. Older standalone and packaged legacy sources are retained for provenance and compatibility checks.
 
-## Experimental guided interface
-
-The experimental interface shell can be launched with:
-
-```bash
-python -m ppigfinder.ui_shell.launcher
-```
-
-It currently provides:
-
-- splash screen
-- home/start screen
-- guided workspace preview
-- module-oriented navigation
-- embedded documentation panels
-
-This interface does not replace the current stable interface yet.
-
 ## Major modules
 
 | Package | Responsibility |
@@ -40,7 +22,7 @@ This interface does not replace the current stable interface yet.
 | `bioseq/` | Sequence manipulation, ORF prediction, translation and Pyrodigal integration. |
 | `annotation/` | BLAST, HMMER, fallback search and domain annotation logic. |
 | `alphafold/` | AF3 JSON generation, job building, result parsing, metrics and classification. |
-| `hpc/` | SSH, transfer and scheduler abstractions for SLURM, PBS and LSF workflows. |
+| `hpc/` | SSH, transfer and scheduler abstractions for Slurm (PBS and LSF modules are empty placeholders). |
 | `infrastructure/` | Backend detection, caching, subprocess execution, logging and parallelism. |
 | `visualization/` | Layout and data preparation for genome maps, PAE, pLDDT and PPI visualization. |
 | `ui/` | Current Qt add-ons, widgets, dialogs and modular adapters. |

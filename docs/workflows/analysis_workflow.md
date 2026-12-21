@@ -193,7 +193,7 @@ ppigfinder can support workflows involving:
 - AlphaFold Server upload
 - local AlphaFold 3 installations
 - HPC job submission through SSH/SFTP
-- SLURM, PBS/Torque or LSF scheduler integrations
+- Slurm scheduler integration
 
 Large sessions can be partitioned into sequential chunks to reduce memory and submission problems.
 

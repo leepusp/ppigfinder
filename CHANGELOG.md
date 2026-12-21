@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Monitor tab: added a status table with job/task ID, state, exit code,
+  elapsed time and outcome. Success requires COMPLETED with exit code 0:0.
+- Documentation: removed PBS/LSF support claims (not implemented) and a
+  reference to a missing interface module; updated version labels.
+
 ## v2.10.0 — 2026-11-29
 
 ### AlphaFold 3 execution

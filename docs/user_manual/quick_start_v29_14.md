@@ -1,6 +1,6 @@
-# ppigfinder v2.9.14 Quick Start Guide
+# ppigfinder v2.10.0 Quick Start Guide
 
-This page is a cleaned, Git-ready quick-start guide derived from the initial incomplete slide guide and updated for the current ppigfinder v2.9.14 / v29.14 release.
+This page is a cleaned, Git-ready quick-start guide derived from the initial incomplete slide guide and updated for the current ppigfinder v2.10.0 / v29.14 release.
 
 ## Purpose
 

@@ -108,7 +108,7 @@ Open **Submit AF3**.
    is not an environment-activation test.
 7. Click **Upload + Submit all** (remote) or **Stage + Submit all** (current HPC)
    and review the confirmation.
-8. In **Monitor**, use the returned Slurm job ID to monitor execution and inspect logs.
+8. In **Monitor**, use the returned Slurm job ID and **Refresh array status**. The table shows each task; success means COMPLETED with exit code 0:0.
 9. In **Results**, download results and logs, then explicitly select
    **Import local AF3 results**. Download is not automatic import.
 
