@@ -6537,6 +6537,7 @@ class DetachableTabWidget(QTabWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._detached_windows = {}  # original_index → _DetachedTabWindow
+        self.currentChanged.connect(self._sync_protocol_minimum_width)
         # Accept right-click to show context menu
         self.tabBar().setContextMenuPolicy(
             Qt.ContextMenuPolicy.CustomContextMenu if QT_VERSION == 6
@@ -6548,6 +6549,17 @@ class DetachableTabWidget(QTabWidget):
             self.tabBar().tabBarDoubleClicked.connect(self._on_tab_double_clicked)
         except Exception:
             pass
+
+    def _sync_protocol_minimum_width(self, *_):
+        # Respect the minimum width of the active protocol view.
+        # Hidden wide tabs must not enlarge the entire interface.
+        from ppigfinder.ui.wrapping_toolbar import WrappingToolbar
+        width = 520
+        page = self.currentWidget()
+        if page is not None and page.findChildren(WrappingToolbar):
+            width = max(width, page.minimumSizeHint().width() + 8)
+        if self.minimumWidth() != width:
+            self.setMinimumWidth(width)
 
     def _on_tab_double_clicked(self, idx):
         """Double-click on tab → detach."""
@@ -6602,6 +6614,9 @@ class DetachableTabWidget(QTabWidget):
                 from PyQt5.QtCore import QEvent as _QEvent
             except Exception:
                 _QEvent = None
+        if _QEvent is not None and obj is self.currentWidget():
+            if event.type() == getattr(_QEvent, "Type", _QEvent).LayoutRequest:
+                self._sync_protocol_minimum_width()
         if _QEvent is not None and event.type() == _QEvent.Type.MouseButtonDblClick:
             # Only react to double-clicks on a tab PAGE widget (the content
             # container), never on its interactive descendants — those consume

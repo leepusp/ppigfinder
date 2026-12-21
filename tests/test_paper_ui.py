@@ -120,3 +120,41 @@ def test_wrapping_preserves_widget_identity_and_reflows():
     finally:
         toolbar.deleteLater()
         app.processEvents()
+
+
+def test_protocol_panel_reserves_room_for_wide_controls(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    from ppigfinder.legacy_v29_14 import ppigFinderApp
+    from ppigfinder.ui.wrapping_toolbar import WrappingToolbar
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    window = ppigFinderApp()
+    try:
+        window.resize(1500, 900)
+        window.show()
+        window._switch_right_view_by_label("Genomic PPI map")
+        app.processEvents()
+
+        window._ppi_arc_filter_combo.setMinimumWidth(720)
+
+        for _ in range(8):
+            app.processEvents()
+
+        view = window._tabs.currentWidget()
+
+        assert window._tabs.minimumWidth() >= view.minimumSizeHint().width()
+
+        for toolbar in view.findChildren(WrappingToolbar):
+            for index in range(toolbar.flow.count()):
+                item = toolbar.flow.itemAt(index)
+                if not item.isEmpty():
+                    assert toolbar.rect().contains(item.geometry())
+
+        window._switch_right_view_by_label("Genome")
+        app.processEvents()
+
+        assert window._tabs.minimumWidth() == 520
+
+    finally:
+        window.deleteLater()
+        app.processEvents()
