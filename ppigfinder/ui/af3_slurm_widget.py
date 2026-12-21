@@ -11,7 +11,7 @@ import json
 import posixpath
 
 try:
-    from PyQt6.QtCore import QThread
+    from PyQt6.QtCore import QThread, pyqtSignal
     from PyQt6.QtWidgets import (
         QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
         QFormLayout, QGroupBox, QScrollArea,
@@ -21,7 +21,7 @@ try:
         QTableWidget, QTableWidgetItem, QAbstractItemView,
     )
 except ImportError:
-    from PyQt5.QtCore import QThread
+    from PyQt5.QtCore import QThread, pyqtSignal
     from PyQt5.QtWidgets import (
         QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
         QFormLayout, QGroupBox, QScrollArea,
@@ -32,6 +32,15 @@ except ImportError:
     )
 
 from ppigfinder.integrations.af3.runner import AF3RunnerConfig
+from ppigfinder.integrations.remote.af3_slurm_split import (
+    DEFAULT_MAX_ARRAY_TASKS,
+    merge_status,
+    parse_job_ids,
+    part_name,
+    split_jobs,
+    submit_in_parts,
+    task_count,
+)
 from ppigfinder.integrations.remote.af3_slurm_status import status_rows
 from ppigfinder.integrations.af3.job_adapter import (
     normalize_protein_jobs,
@@ -90,6 +99,9 @@ class OperationWorker(QThread):
 
 
 class AF3SlurmWidget(QWidget):
+
+    # Lets worker threads append to the log safely.
+    message_signal = pyqtSignal(str)
 
     def __init__(
         self,
@@ -520,6 +532,11 @@ class AF3SlurmWidget(QWidget):
             1, 10000
         )
 
+        number_field(
+            slurm, "max_array_tasks", "Max tasks per submission",
+            DEFAULT_MAX_ARRAY_TASKS, 100000
+        )
+
         quick_submit = QPushButton("Upload + Submit all")
         self._quick_submit_button = quick_submit
 
@@ -664,6 +681,7 @@ class AF3SlurmWidget(QWidget):
             self.update_backend_fields
         )
 
+        self.message_signal.connect(self.report)
         self.update_target_fields()
         self._apply_help_tips()
 
@@ -693,6 +711,11 @@ class AF3SlurmWidget(QWidget):
             "Walltime must cover all predictions in one task."
         ),
         "max_concurrent": "How many array tasks may run at the same time (the %N of --array).",
+        "max_array_tasks": (
+            "Largest Slurm array to submit at once (the cluster's MaxArraySize, "
+            "1001 on davinci). When your jobs need more tasks they are split "
+            "into several submissions of at most this many tasks."
+        ),
         "experiment": "Name of this experiment; it becomes a folder on the cluster.",
     }
 
@@ -882,6 +905,9 @@ class AF3SlurmWidget(QWidget):
 
     def report(self, message):
         self.log.appendPlainText(str(message))
+
+    def report_threadsafe(self, message):
+        self.message_signal.emit(str(message))
 
     def fail(self, message):
 
@@ -1372,6 +1398,71 @@ class AF3SlurmWidget(QWidget):
                 else None
             )
 
+            max_tasks = self.fields["max_array_tasks"].value()
+            parts = split_jobs(
+                jobs, resources.jobs_per_task, max_tasks
+            )
+
+            if len(parts) > 1:
+                # One Slurm array cannot hold this many tasks: send several
+                # independent submissions, one after another.
+                total_tasks = task_count(
+                    len(jobs), resources.jobs_per_task
+                )
+
+                if not self.ask(
+                    "Confirm split AF3 submission" if submit_after
+                    else "Confirm split AF3 transfer only",
+                    f"Predictions: {len(jobs)}\n"
+                    f"Array tasks needed: {total_tasks} "
+                    f"(limit per submission: {max_tasks})\n"
+                    f"Split into {len(parts)} submissions named "
+                    f"{part_name(name, 1, len(parts))} ... "
+                    f"{part_name(name, len(parts), len(parts))}\n"
+                    f"Partition: {resources.partition or 'default'}  "
+                    f"CPUs: {resources.cpus}  Memory: {resources.memory}  "
+                    f"Walltime: {resources.walltime}  GRES: {resources.gres}\n"
+                    f"Predictions per task: {resources.jobs_per_task}  "
+                    f"Maximum concurrent tasks: {resources.max_concurrent}\n\n"
+                    + ("Prepare, verify and submit all parts?" if submit_after
+                       else "Prepare and verify all parts? No Slurm job will be submitted."),
+                ):
+                    return
+
+                def finished_parts(records):
+
+                    ids = [r["job_id"] for r in records if r["job_id"]]
+
+                    if ids:
+                        self.fields["job_id"].setText(",".join(ids))
+                        self.report("SLURM_JOB_IDS=" + ",".join(ids))
+                        self.operation_status.setText(
+                            f"Submitted {len(ids)} Slurm arrays. "
+                            "See the Monitor tab."
+                        )
+                    else:
+                        self.operation_status.setText(
+                            f"{len(records)} parts uploaded and verified; "
+                            "no job submitted."
+                        )
+
+                self.launch(
+                    lambda: submit_in_parts(
+                        controller,
+                        parts,
+                        name,
+                        runner,
+                        resources,
+                        seeds=seeds,
+                        use_templates=templates,
+                        submit=submit_after,
+                        report=self.report_threadsafe,
+                    ),
+                    finished_parts,
+                )
+
+                return
+
             if not self.ask(
                 "Confirm AF3 submission" if submit_after else "Confirm AF3 transfer only",
                 f"Predictions: {len(jobs)}\n"
@@ -1642,10 +1733,16 @@ class AF3SlurmWidget(QWidget):
         if controller is None:
             return
 
-        job_id = self.value("job_id")
+        try:
+            job_ids = parse_job_ids(self.value("job_id"))
+        except ValueError as exc:
+            self.fail(str(exc))
+            return
 
         self.launch(
-            lambda: controller.array_status(job_id),
+            lambda: merge_status(
+                [controller.array_status(item) for item in job_ids]
+            ),
             self.show_status,
         )
 
@@ -1674,20 +1771,29 @@ class AF3SlurmWidget(QWidget):
         if controller is None:
             return
 
-        job_id = self.value("job_id")
+        try:
+            job_ids = parse_job_ids(self.value("job_id"))
+        except ValueError as exc:
+            self.fail(str(exc))
+            return
+
+        listing = ", ".join(job_ids)
 
         if not self.ask(
             "Cancel Slurm array",
-            f"Cancel Slurm job {job_id}?",
+            f"Cancel Slurm job {listing}?",
         ):
             return
 
+        def cancel_all():
+            for item in job_ids:
+                controller.cancel(item, confirm=True)
+            return listing
+
         self.launch(
-            lambda: controller.cancel(
-                job_id, confirm=True
-            ),
-            lambda _: self.report(
-                f"CANCEL_REQUESTED={job_id}"
+            cancel_all,
+            lambda ids: self.report(
+                f"CANCEL_REQUESTED={ids}"
             ),
         )
 

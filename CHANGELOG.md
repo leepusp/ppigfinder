@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- AF3 server panel: large screens are split automatically into several Slurm
+  submissions (new field "Max tasks per submission", default 1000 to fit the
+  usual MaxArraySize 1001). Each part is its own verified bundle and array
+  (`name_part01`, `name_part02`, ...). The Monitor and Cancel buttons accept
+  several job IDs separated by commas.
 - Remote upload: bundles with 200 or more files are sent as one `.tar.gz`, unpacked
   on the cluster and still verified file by file with `SHA256SUMS` (thousands of
   per-file SFTP transfers were slow and fragile). Local workspaces are unchanged.
