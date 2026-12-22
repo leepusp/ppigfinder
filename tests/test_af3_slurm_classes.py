@@ -276,3 +276,24 @@ def test_no_classes_defined_gives_a_clear_message(monkeypatch):
     w.size_classes.blockSignals(False)
     w.prepare_and_submit()
     assert "Edit size classes" in w.operation_status.text()
+
+
+def test_download_copies_the_original_order_next_to_the_results(tmp_path):
+    from types import SimpleNamespace
+    from ppigfinder.integrations.remote import af3_job_order as order_mod
+
+    w = make_widget(CMD)
+    saved = order_mod.save_order([job("zz", 5, 5), job("aa", 5, 5)], "e", tmp_path / "o")
+    w._order_files["/remote/exp"] = saved
+    target = tmp_path / "results"
+    target.mkdir()
+    controller = Mock()
+    controller.download_results.return_value = {"files": 1}
+    receipt = SimpleNamespace(remote_root="/remote/exp")
+    assert w._download_and_order(controller, receipt, target) == {"files": 1}
+    assert order_mod.load_order(target) == {"zz": 0, "aa": 1}
+    # no order known: results are still downloaded, nothing is added
+    other = tmp_path / "r2"
+    other.mkdir()
+    w._download_and_order(controller, SimpleNamespace(remote_root="/remote/none"), other)
+    assert order_mod.load_order(other) == {}

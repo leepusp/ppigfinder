@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fixed an intermittent abort ("wrapped C/C++ object of type WrappingToolbar has been deleted"): a late event reaching an already deleted toolbar now returns quietly instead of crashing the program.
+- AF3 results keep the order of your list: the original order is saved with every submission and copied next to the downloaded results, and the AF3 results table is filled in that order even when predictions were submitted sorted by size or finished in another order.
 - Manual (in-app) and docs/user_manual/hpc_submission.md describe the optional Group by size modes, Suggest from my predictions and the reference resources.
 - AF3 size classes: "Suggest from my predictions" can also propose the resources of each class (CPUs, memory, walltime, GPU/GRES, extra arguments) from a reference table, picked in "Resources for each class from"; each class takes what the reference gives to its largest prediction.
 - AF3 server panel, "Group by size" (cluster independent): choose "Sort by size, smallest first" (same resources, no setup) or "Size classes", where each token range gets its own partition, CPUs, memory, walltime, GPU/GRES and optional extra command arguments. The table is edited in the app ("Edit size classes...", saved in `~/.ppigfinder/af3-size-classes.json`); "Suggest from my predictions" sets the limits from the real size distribution. Built-in presets (a generic example and a copy of the davinci `af3` wrapper policy) are only starting points. The confirmation dialog lists every class and submission.

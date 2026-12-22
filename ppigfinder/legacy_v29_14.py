@@ -3876,6 +3876,8 @@ the "Submit AF3" button. Four tabs, left to right:
                   cluster. With size classes on, the CPUs, Memory,
                   Walltime and GRES fields of the form are ignored. The
                   table is saved in ~/.ppigfinder/af3-size-classes.json.
+                  The results table is always filled in the order of
+                  your original list, not the order of submission.
                   One failed prediction never stops the others.
                   LARGE LISTS: Slurm limits one array to MaxArraySize
                   tasks (1001 on many clusters). When the predictions
@@ -18358,6 +18360,17 @@ complexes that share the same architectural pattern.
             ]
         if not candidates:
             candidates = [root]
+
+        # Results downloaded by the Submit AF3 panel carry the order of the
+        # original list; use it so the table is filled in that order even
+        # when the predictions were submitted sorted by size.
+        try:
+            from ppigfinder.integrations.remote import af3_job_order
+            candidates = af3_job_order.sort_dirs(
+                candidates, af3_job_order.load_order(root)
+            )
+        except Exception:
+            pass
 
         # Progress dialog
         try:

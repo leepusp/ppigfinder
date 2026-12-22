@@ -46,6 +46,7 @@ from ppigfinder.integrations.remote.af3_slurm_status import (
     summary_text,
 )
 from ppigfinder.integrations.remote import af3_slurm_history as history
+from ppigfinder.integrations.remote import af3_job_order
 from ppigfinder.integrations.remote.af3_slurm_classes import (
     custom_classes_path,
     describe_plans,
@@ -143,6 +144,7 @@ class AF3SlurmWidget(QWidget):
         self.bundle = None
         self.receipt = None
         self.jobs = []
+        self._order_files = {}
 
         self.worker = None
         self.callback = None
@@ -1476,6 +1478,16 @@ class AF3SlurmWidget(QWidget):
 
             jobs = deepcopy(self.jobs)
 
+            # Remember the order of the list as loaded: sorting by size must
+            # not change the order of the results table later.
+            try:
+                order_file = af3_job_order.save_order(jobs, name)
+            except Exception as exc:
+                order_file = ""
+                self.report(f"JOB_ORDER_NOT_SAVED: {exc}")
+
+            self._order_files[remote_root] = order_file
+
             n_seeds = self.fields["seeds"].value()
 
             seeds = (
@@ -1594,7 +1606,9 @@ class AF3SlurmWidget(QWidget):
                         use_templates=templates,
                         submit=submit_after,
                         report=self.report_threadsafe,
-                        on_record=self._remember,
+                        on_record=lambda r: self._remember(
+                            dict(r, order_file=order_file)
+                        ),
                     ),
                     finished_parts,
                 )
@@ -2012,6 +2026,7 @@ class AF3SlurmWidget(QWidget):
                 "local_bundle": (
                     str(bundle.root) if bundle is not None else ""
                 ),
+                "order_file": self._order_files.get(remote, ""),
             })
 
             self.refresh_history()
@@ -2149,6 +2164,37 @@ class AF3SlurmWidget(QWidget):
 
         self.launch(operation, done)
 
+    def _order_file_for(self, remote_root):
+
+        known = self._order_files.get(remote_root)
+
+        if known:
+            return known
+
+        for item in history.load_records():
+            if item.get("remote_root") == remote_root \
+                    and item.get("order_file"):
+                return item["order_file"]
+
+        return ""
+
+    def _download_and_order(self, controller, receipt, target):
+
+        result = controller.download_results(receipt, target)
+
+        try:
+            if af3_job_order.copy_order(
+                self._order_file_for(receipt.remote_root), target
+            ):
+                self.report_threadsafe(
+                    "JOB_ORDER saved with the results: the AF3 table "
+                    "will follow the order of your list"
+                )
+        except Exception as exc:
+            self.report_threadsafe(f"JOB_ORDER_NOT_COPIED: {exc}")
+
+        return result
+
     def download_all_parts(self):
 
         controller = self.require_controller()
@@ -2201,7 +2247,7 @@ class AF3SlurmWidget(QWidget):
                         )
 
                     receipt, _, _ = controller.recover_bundle(local)
-                    controller.download_results(receipt, target)
+                    self._download_and_order(controller, receipt, target)
                     outcomes.append((name, str(target), ""))
 
                 except Exception as exc:
@@ -2471,8 +2517,8 @@ class AF3SlurmWidget(QWidget):
             return
 
         self.launch(
-            lambda: controller.download_results(
-                receipt, target
+            lambda: self._download_and_order(
+                controller, receipt, target
             ),
             lambda result: self.report(
                 json.dumps(result, indent=2)

@@ -183,6 +183,12 @@ Click **Edit size classes...** to fill the table (saved in
   takes the resources the reference gives to its largest prediction.
 - **Load preset** replaces the table with a starting point.
 
+Sorting only changes the order in which the cluster runs the
+predictions. The original order of your list is saved with every
+submission and copied (as `ppigfinder_job_order.json`) next to the
+downloaded results, so the **AF3 table results** are filled in the order
+of your list, not the order of size or completion.
+
 References and presets are examples, not guarantees: check memory, GPU and
 walltime against your cluster, and run a small pilot with a few predictions
 of different sizes before submitting a large list. The confirmation dialog

@@ -43,6 +43,24 @@ See the [terminal execution guide](docs/user_manual/hpc_submission.md#run-from-t
 
 **AlphaFold 3 is an optional external dependency.** Users or HPC administrators are responsible for installing and configuring AlphaFold 3, obtaining model parameters, preparing reference databases and providing compatible computational resources. ppigfinder does not install or distribute these components. See the [AlphaFold 3 setup guide](docs/user_manual/af3_local_installation.md).
 
+## Requirements
+
+**ppigfinder itself** (genome analysis, ORF prediction, BLAST/HMMER annotation, job design, result import) runs on Windows, Linux and macOS with Python 3.11+ and needs **no GPU**. The optional HMMER step on Windows runs through WSL.
+
+**AlphaFold 3 is external and optional.** Running it has its own requirements, set by Google DeepMind (checked 22 December 2026 against the official [installation](https://github.com/google-deepmind/alphafold3/blob/main/docs/installation.md) and [performance](https://github.com/google-deepmind/alphafold3/blob/main/docs/performance.md) notes; check them again for your version):
+
+| Item | AlphaFold 3 requirement |
+|---|---|
+| Operating system | Linux (Ubuntu 22.04 LTS is the tested image) |
+| GPU | NVIDIA, compute capability 8.0 or higher; 80 GB verified on A100 and H100 |
+| GPU memory | Inputs up to 5,120 tokens fit on one 80 GB GPU. A100 40 GB reaches about 4,352 tokens only with unified memory and a configuration change; V100 about 1,280 tokens; P100 about 1,024 tokens |
+| System RAM | At least 64 GB recommended (the genetic search can use much more for long targets) |
+| Disk | Up to 1 TB; the databases download about 252 GB and unpack to about 630 GB; SSD recommended |
+| Software | Rootless Docker and CUDA 12.6 on the host for the official container |
+| Model parameters | Obtained separately from Google DeepMind under its terms |
+
+CPU-only or Apple Silicon execution exists but is unsupported by AlphaFold 3 and roughly 100 times slower. A token is about one residue, so a pair of two 500-residue proteins is about 1,000 tokens. On a shared cluster these needs are requested through Slurm (CPUs, memory, walltime, GPU/GRES); see the [execution guide](docs/user_manual/hpc_submission.md). ppigfinder neither installs nor distributes AlphaFold 3, its parameters or its databases.
+
 ## Interface gallery
 
 Screenshots from the v2.2 user guide. See the [interface tour](docs/user_manual/interface_tour.md) for the current layout.
