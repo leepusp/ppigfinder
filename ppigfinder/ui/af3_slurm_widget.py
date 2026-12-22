@@ -569,7 +569,7 @@ class AF3SlurmWidget(QWidget):
         self.size_classes.addItem(
             "Size classes (own resources per size)", "table")
         self.size_classes.setToolTip(
-            "Off: keeps the loaded order. Sort by size: smallest predictions "
+            "Optional. Off: keeps the loaded order. Sort by size: smallest predictions "
             "(tokens, about one per residue) go first, with the resources "
             "above. Size classes: also gives each size range its own CPUs, "
             "memory, walltime, GPU and extra arguments (table, button on "

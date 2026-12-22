@@ -3856,20 +3856,27 @@ the "Submit AF3" button. Four tabs, left to right:
                   submitting. "Upload only (SFTP)" prepares, uploads and
                   verifies the bundle but starts nothing. "Upload +
                   Submit all" also submits it.
-                  GROUP BY SIZE: "Off" uses the same resources for every
-                  prediction. "On" sorts predictions from smallest to
-                  largest (tokens, about one per residue) and sends each
-                  size class as its own submission, smallest first, with
-                  the resources of its row in the table opened by "Edit
-                  size classes...": limit in tokens, partition, CPUs,
-                  memory, walltime, GPU/GRES and optional extra arguments
-                  (appended to the Custom command, e.g. a GPU-memory
-                  option of your AF3 wrapper). The table is yours: use
-                  the limits of your cluster; the presets in the dialog
-                  are only starting points. When it is on, the fields
-                  CPUs/Memory/Walltime/GRES are ignored. The table is
-                  saved in ~/.ppigfinder/af3-size-classes.json. One
-                  failed prediction never stops the others.
+                  GROUP BY SIZE (optional, works on any cluster): the
+                  default "Off" sends every prediction with the same
+                  resources, in the loaded order. "Sort by size, smallest
+                  first" needs no setup: predictions are ordered by
+                  tokens (about one per residue, times the chain copies)
+                  and the small ones run first, with the resources of the
+                  form. "Size classes" also gives each size range its own
+                  partition, CPUs, memory, walltime, GPU/GRES and extra
+                  arguments (appended to the Custom command), each class
+                  sent as its own submission, smallest first. Click
+                  "Edit size classes..." to fill the table: "Suggest
+                  from my predictions" sets the limits from the real
+                  size distribution; "Resources for each class from"
+                  can fill the resources of each class from a reference
+                  table (a generic example or the davinci af3 policy);
+                  or load a preset or type your own values. References
+                  and presets are only examples: check them against your
+                  cluster. With size classes on, the CPUs, Memory,
+                  Walltime and GRES fields of the form are ignored. The
+                  table is saved in ~/.ppigfinder/af3-size-classes.json.
+                  One failed prediction never stops the others.
                   LARGE LISTS: Slurm limits one array to MaxArraySize
                   tasks (1001 on many clusters). When the predictions
                   need more tasks than "Max tasks per submission"

@@ -263,6 +263,36 @@ The controller prevents duplicate submission attempts for
 the same experiment. If submission is uncertain, inspect
 the queue and recover the experiment instead of retrying.
 
+### Group by size (optional)
+
+The **Group by size** field of the Submit jobs tab is optional and
+independent of the cluster. Large complexes need more memory and GPU than
+small ones, and a fixed request either wastes resources or fails on the
+largest predictions.
+
+| Option | What it does |
+|---|---|
+| Off (default) | Every prediction uses the same resources, in the loaded order. |
+| Sort by size, smallest first | No setup. Predictions are ordered by tokens (about one per residue, times the chain copies) and the small ones run first, with the resources of the form. |
+| Size classes | Each size range has its own partition, CPUs, memory, walltime, GPU/GRES and extra arguments; each class is a separate submission, smallest first. The CPUs, Memory, Walltime and GRES fields of the form are ignored. |
+
+Click **Edit size classes...** to fill the table (saved in
+`~/.ppigfinder/af3-size-classes.json`):
+
+- **Suggest from my predictions** sets the token limits from the real size
+  distribution of the loaded predictions (1 to 8 classes).
+- **Resources for each class from** is optional. With the form selected,
+  every class starts with the form values. With a reference table (a
+  generic example or the davinci `af3` policy for complexes), each class
+  takes the resources the reference gives to its largest prediction.
+- **Load preset** replaces the table with a starting point.
+
+References and presets are examples, not guarantees: check memory, GPU and
+walltime against your cluster, and run a small pilot with a few predictions
+of different sizes before submitting a large list. The confirmation dialog
+lists every class and submission before anything is sent. One failed
+prediction does not stop the others.
+
 ### Monitor
 
 ~~~bash
