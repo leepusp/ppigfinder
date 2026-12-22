@@ -64,6 +64,15 @@ AlphaFold 3 is external and is installed by you or your HPC administrators, who 
 
 CPU-only or Apple Silicon execution exists but is unsupported by AlphaFold 3 and roughly 100 times slower, which is not practical for screening many pairs. A token is about one residue, so a pair of two 500-residue proteins is about 1,000 tokens. On a shared cluster these needs are requested through Slurm (CPUs, memory, walltime, GPU/GRES); see the [execution guide](docs/user_manual/hpc_submission.md).
 
+## Minimal example
+
+A short walkthrough with expected outputs is in the [minimal example](docs/tutorials/minimal_example.md). It uses the *Xanthomonas citri* 306 genome (NCBI [AE008923.1](https://www.ncbi.nlm.nih.gov/nuccore/AE008923.1), 4,303 ORFs predicted with Pyrodigal) and, from one ORF in the ORF table (right-click, AlphaFold 3...), builds:
+
+- a **homodimer** job (ORF2601, 557 aa, 1,114 residues in the pair): **Add + Predict homodimer**;
+- **10 neighbor jobs** (5 upstream and 5 downstream ORFs): **Add + Predict vs 5 neighbors**.
+
+It needs no GPU; the AlphaFold 3 predictions are a separate step. The page lists the expected job tables. The software version is archived at [10.5281/zenodo.24683167](https://doi.org/10.5281/zenodo.24683167).
+
 ## Interface gallery
 
 Screenshots from the v2.2 user guide. See the [interface tour](docs/user_manual/interface_tour.md) for the current layout.
@@ -99,7 +108,7 @@ Replace `conda` with `mamba` in these commands if you use Mamba. The [installati
 
 ## Documentation
 
-- [User guide](docs/user_manual/complete_guide.md) and [worked example](docs/tutorials/xanthomonas.md)
+- [User guide](docs/user_manual/complete_guide.md), [minimal example](docs/tutorials/minimal_example.md) and [worked example](docs/tutorials/xanthomonas.md)
 - [AlphaFold 3 setup](docs/user_manual/af3_local_installation.md) and [Slurm execution](docs/user_manual/hpc_submission.md)
 - [Project status](docs/developer/feature_status.md) and [contributing](CONTRIBUTING.md)
 

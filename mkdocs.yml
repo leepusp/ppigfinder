@@ -66,6 +66,7 @@ nav:
       - First launch: user_manual/getting_started.md
       - Quick Start: user_manual/quick_start_v29_14.md
       - Analysis workflow: workflows/analysis_workflow.md
+      - Minimal example: tutorials/minimal_example.md
       - Xanthomonas Tutorial: tutorials/xanthomonas.md
       - Interface Tour: user_manual/interface_tour.md
   - User Manual:
