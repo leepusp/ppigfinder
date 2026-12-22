@@ -45,9 +45,12 @@ See the [terminal execution guide](docs/user_manual/hpc_submission.md#run-from-t
 
 ## Requirements
 
-**ppigfinder itself** (genome analysis, ORF prediction, BLAST/HMMER annotation, job design, result import) runs on Windows, Linux and macOS with Python 3.11+ and needs **no GPU**. The optional HMMER step on Windows runs through WSL.
+The workflow has two kinds of steps with different needs:
 
-**AlphaFold 3 is external and optional.** Running it has its own requirements, set by Google DeepMind (checked 22 December 2026 against the official [installation](https://github.com/google-deepmind/alphafold3/blob/main/docs/installation.md) and [performance](https://github.com/google-deepmind/alphafold3/blob/main/docs/performance.md) notes; check them again for your version):
+- **Genome analysis and candidate selection** (loading the genome, ORF prediction, BLAST+ and HMMER annotation, neighborhood analysis, job design, result import and ranking) runs on a normal computer (Windows, Linux or macOS, Python 3.11+), on CPU only. HMMER on Windows runs through WSL.
+- **Structure prediction of the protein pairs** is the heavy step and **requires AlphaFold 3 and a GPU**. It is the only step that does; no other tool in the workflow needs one. ppigfinder does not run it by itself: it prepares the inputs and submits them to an AlphaFold 3 installation, usually on a GPU cluster through Slurm, or on a local GPU workstation. For a few pairs, the AlphaFold Server web service can be used instead (manual upload, with its own limits and terms).
+
+AlphaFold 3 is external and is installed by you or your HPC administrators, who also obtain its model parameters and databases; ppigfinder neither installs nor distributes them. Its requirements, set by Google DeepMind (checked 22 December 2026 against the official [installation](https://github.com/google-deepmind/alphafold3/blob/main/docs/installation.md) and [performance](https://github.com/google-deepmind/alphafold3/blob/main/docs/performance.md) notes; check them again for your version):
 
 | Item | AlphaFold 3 requirement |
 |---|---|
@@ -59,7 +62,7 @@ See the [terminal execution guide](docs/user_manual/hpc_submission.md#run-from-t
 | Software | Rootless Docker and CUDA 12.6 on the host for the official container |
 | Model parameters | Obtained separately from Google DeepMind under its terms |
 
-CPU-only or Apple Silicon execution exists but is unsupported by AlphaFold 3 and roughly 100 times slower. A token is about one residue, so a pair of two 500-residue proteins is about 1,000 tokens. On a shared cluster these needs are requested through Slurm (CPUs, memory, walltime, GPU/GRES); see the [execution guide](docs/user_manual/hpc_submission.md). ppigfinder neither installs nor distributes AlphaFold 3, its parameters or its databases.
+CPU-only or Apple Silicon execution exists but is unsupported by AlphaFold 3 and roughly 100 times slower, which is not practical for screening many pairs. A token is about one residue, so a pair of two 500-residue proteins is about 1,000 tokens. On a shared cluster these needs are requested through Slurm (CPUs, memory, walltime, GPU/GRES); see the [execution guide](docs/user_manual/hpc_submission.md).
 
 ## Interface gallery
 
