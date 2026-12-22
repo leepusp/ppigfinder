@@ -8122,7 +8122,7 @@ class ppigFinderApp(QMainWindow):
                         from PyQt6.QtPrintSupport import QPrinter
                     else:
                         from PyQt5.QtPrintSupport import QPrinter
-                    printer = QPrinter(QPrinter.RenderMode.HighResolution if QT_VERSION == 6
+                    printer = QPrinter(QPrinter.PrinterMode.HighResolution if QT_VERSION == 6
                                         else QPrinter.HighResolution)
                     printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat if QT_VERSION == 6
                                              else QPrinter.PdfFormat)

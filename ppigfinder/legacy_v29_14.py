@@ -12350,7 +12350,7 @@ class ppigFinderApp(QMainWindow):
                         from PyQt5.QtCore import QRectF as _QRF
                         from PyQt5.QtGui import QPageSize, QPageLayout
                         from PyQt5.QtCore import QMarginsF, QSizeF
-                    printer = QPrinter(QPrinter.RenderMode.HighResolution if QT_VERSION == 6
+                    printer = QPrinter(QPrinter.PrinterMode.HighResolution if QT_VERSION == 6
                                         else QPrinter.HighResolution)
                     printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat if QT_VERSION == 6
                                              else QPrinter.PdfFormat)
@@ -12505,7 +12505,7 @@ class ppigFinderApp(QMainWindow):
                         from PyQt6.QtPrintSupport import QPrinter
                         from PyQt6.QtGui          import QPageSize, QPageLayout
                         from PyQt6.QtCore         import QSizeF, QMarginsF
-                        printer = QPrinter(QPrinter.RenderMode.HighResolution)
+                        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
                         printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
                         printer.setOutputFileName(f)
                         # set page to exact window size in mm (1 px ≈ 0.2646 mm at 96 DPI)

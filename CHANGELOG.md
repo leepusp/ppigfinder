@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed PDF/figure export failing with "type object 'QPrinter' has no attribute 'RenderMode'" on PyQt6: the enum is `QPrinter.PrinterMode.HighResolution`.
 - AF3 server panel: large screens are split automatically into several Slurm
   submissions (new field "Max tasks per submission", default 1000 to fit the
   usual MaxArraySize 1001). Each part is its own verified bundle and array
