@@ -190,3 +190,46 @@ def test_auto_refresh_only_when_idle_and_ids_present(app, widget):
     widget._auto_refresh_tick()             # no ids: nothing to do
     assert not widget.busy
     assert widget.controller.array_status.call_count == 2
+
+
+def test_project_state_carries_submissions_and_restores_them(tmp_path, monkeypatch):
+    import json as _json
+    from ppigfinder.integrations.remote import af3_job_order as order_mod
+    from ppigfinder.integrations.remote import af3_slurm_history as hist
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = AF3SlurmWidget(lambda: [])
+    monkeypatch.setattr(w, "_identity", lambda: ("hpc.example", "ana"))
+    order_file = order_mod.save_order([{"name": "zz"}, {"name": "aa"}], "g1", tmp_path / "o")
+    w._remember({"group": "g1", "experiment": "g1-part1", "part": 1, "parts": 2, "jobs": 3,
+                 "tasks": 3, "job_id": "11", "remote_root": "/r/g1-part1", "local_bundle": "",
+                 "order_file": order_file})
+    w._remember({"group": "g1", "experiment": "g1-part2", "part": 2, "parts": 2, "jobs": 3,
+                 "tasks": 3, "job_id": "12", "remote_root": "/r/g1-part2", "local_bundle": ""})
+    w._remember({"group": "other", "experiment": "other", "part": 1, "parts": 1, "jobs": 1,
+                 "tasks": 1, "job_id": "99", "remote_root": "/r/other", "local_bundle": ""})
+    w._project_groups.discard("other")        # not part of this project
+    w.fields["job_id"].setText("11,12")
+
+    state = w.project_state()
+    saved = state["af3_submissions"]
+    assert {r["job_id"] for r in saved["records"]} == {"11", "12"}
+    assert saved["orders"]["g1"] == ["zz", "aa"]
+    assert "password" not in _json.dumps(state).lower().replace("password_", "")
+    _json.dumps(state)                         # must be serializable in the project file
+
+    # a different computer: empty history
+    monkeypatch.setenv("PPIGFINDER_AF3_HISTORY", str(tmp_path / "fresh.json"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "home"))
+    w2 = AF3SlurmWidget(lambda: [])
+    monkeypatch.setattr(w2, "_identity", lambda: ("hpc.example", "ana"))
+    assert hist.load_records() == []
+    w2.restore_project_state(state)
+    assert {r["job_id"] for r in hist.load_records()} == {"11", "12"}
+    assert w2.value("job_id") == "11,12"
+    assert w2.history_combo.count() == 1
+    restored = [r for r in hist.load_records() if r.get("order_file")]
+    assert restored and order_mod.load_order(Path(restored[0]["order_file"]).parent) is not None
+    names = _json.loads(Path(restored[0]["order_file"]).read_text())["order"]
+    assert names == ["zz", "aa"]

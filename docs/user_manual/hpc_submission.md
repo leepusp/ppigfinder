@@ -150,7 +150,7 @@ server** reads the IDs again from the experiment folder on the cluster,
 and **Recover experiment** does the same for an experiment that is not in
 the history. **Download all parts** retrieves the results of every part
 and needs the local bundle folders (`~/.ppigfinder/af3-bundles/`).
-Submissions made before this feature existed are not in the history: type
+Saving the project (File > Save Project or Save Project As) also stores the submissions made or loaded in that session: job IDs, cluster folders and the order of the list, never passwords. Opening the project, on this or another computer, puts them back in the **Previous submissions** list and fills the job IDs. Nothing is sent to the cluster until you connect and click **Refresh array status**. Submissions made before this feature existed are not in the history: type
 their job IDs once in Monitor. The history is not shared between
 computers.
 

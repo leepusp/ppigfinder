@@ -145,6 +145,7 @@ class AF3SlurmWidget(QWidget):
         self.receipt = None
         self.jobs = []
         self._order_files = {}
+        self._project_groups = set()
 
         self.worker = None
         self.callback = None
@@ -1994,6 +1995,9 @@ class AF3SlurmWidget(QWidget):
         if not host:
             return
 
+        if record.get("group"):
+            self._project_groups.add(record["group"])
+
         entry = dict(record)
         entry["host"] = host
         entry["user"] = user
@@ -2087,6 +2091,7 @@ class AF3SlurmWidget(QWidget):
             )
             return
 
+        self._project_groups.add(item["group"])
         self.fields["job_id"].setText(",".join(item["job_ids"]))
         self.report(
             f"SLURM_JOB_IDS={','.join(item['job_ids'])}"
@@ -2582,7 +2587,107 @@ class AF3SlurmWidget(QWidget):
         state["execution_target"] = self.target.currentData()
         state["af3_execution"] = execution
 
+        try:
+            submissions = self._submissions_project_state()
+        except Exception as exc:
+            submissions = {}
+            self.report(f"SUBMISSIONS_NOT_SAVED_IN_PROJECT: {exc}")
+
+        if submissions:
+            state["af3_submissions"] = submissions
+
         return state
+
+    def _submissions_project_state(self):
+        """Submission metadata that travels with the project file.
+
+        Only job IDs, folders on the cluster and the original order of the
+        list: no passwords and nothing that acts on the cluster.
+        """
+
+        groups = set(self._project_groups)
+        host, user = self._identity()
+        records = []
+        orders = {}
+
+        for item in history.load_records(
+            host=host or None, user=user or None
+        ):
+            if item.get("group") not in groups:
+                continue
+
+            item = dict(item)
+            order_file = item.pop("order_file", "")
+
+            if order_file and item["group"] not in orders:
+                try:
+                    orders[item["group"]] = json.loads(
+                        Path(order_file).read_text(encoding="utf-8")
+                    )["order"]
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+
+            records.append(item)
+
+        job_ids = self.value("job_id")
+
+        if not records and not job_ids:
+            return {}
+
+        return {
+            "schema_version": 1,
+            "records": records,
+            "orders": orders,
+            "job_ids": job_ids,
+        }
+
+    def _restore_submissions(self, saved):
+        """Put the submissions of a project back in the local history.
+
+        Passive: it only fills the Monitor list and the job ID text. It
+        never connects, submits, cancels or downloads anything.
+        """
+
+        if not isinstance(saved, dict) or saved.get("schema_version") != 1:
+            return 0
+
+        orders = saved.get("orders", {})
+        count = 0
+
+        for item in saved.get("records", []):
+            if not isinstance(item, dict) or not item.get("remote_root"):
+                continue
+
+            item = dict(item)
+            names = orders.get(item.get("group"))
+
+            if isinstance(names, list) and names:
+                try:
+                    item["order_file"] = af3_job_order.save_order(
+                        [{"name": n} for n in names],
+                        item.get("group", "experiment"),
+                    )
+                except OSError:
+                    pass
+
+            history.add_record(item)
+            self._project_groups.add(item.get("group", ""))
+            count += 1
+
+        ids = saved.get("job_ids", "")
+
+        if isinstance(ids, str) and ids.strip():
+            self.fields["job_id"].setText(ids.strip())
+
+        self.refresh_history()
+
+        if count:
+            self.report(
+                f"PROJECT_SUBMISSIONS_RESTORED={count} (history only; "
+                "connect and use Refresh array status to see the state)"
+            )
+
+        return count
 
     def restore_project_state(self, state):
 
@@ -2591,6 +2696,15 @@ class AF3SlurmWidget(QWidget):
                 "Disconnect and finish active operations "
                 "before restoring another project."
             )
+
+            try:
+                self._restore_submissions(
+                    state.get("af3_submissions")
+                    if isinstance(state, dict) else None
+                )
+            except Exception as exc:
+                self.report(f"SUBMISSIONS_NOT_RESTORED: {exc}")
+
             return
 
         if not isinstance(state, dict):
@@ -2678,3 +2792,8 @@ class AF3SlurmWidget(QWidget):
         self.fields["job_id"].clear()
 
         self.update_backend_fields()
+
+        try:
+            self._restore_submissions(state.get("af3_submissions"))
+        except Exception as exc:
+            self.report(f"SUBMISSIONS_NOT_RESTORED: {exc}")

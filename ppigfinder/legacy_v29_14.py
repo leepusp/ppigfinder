@@ -3898,6 +3898,12 @@ the "Submit AF3" button. Four tabs, left to right:
                     (several IDs are separated by commas, one per part).
                   • "Recover IDs from server" asks the cluster for the
                     ID of each part if the local history lacks them.
+                  • File > Save Project also stores the submissions of
+                    that project (job IDs, cluster folders, order of
+                    the list; no passwords). Opening the project, even
+                    on another computer, restores them in the list and
+                    the job IDs; nothing is sent to the cluster until
+                    you connect and refresh.
                   • "Refresh array status" fills the table and a summary
                     line (completed / running / pending / not
                     successful). "Auto-refresh status every N min" does
