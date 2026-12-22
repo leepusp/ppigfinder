@@ -46,6 +46,13 @@ from ppigfinder.integrations.remote.af3_slurm_status import (
     summary_text,
 )
 from ppigfinder.integrations.remote import af3_slurm_history as history
+from ppigfinder.integrations.remote.af3_slurm_classes import (
+    PRESETS as SIZE_CLASS_PRESETS,
+    custom_classes_path,
+    describe_plans,
+    load_custom_classes,
+    plan_by_size,
+)
 from ppigfinder.integrations.af3.job_adapter import (
     normalize_protein_jobs,
 )
@@ -552,6 +559,23 @@ class AF3SlurmWidget(QWidget):
             slurm, "max_array_tasks", "Max tasks per submission",
             DEFAULT_MAX_ARRAY_TASKS, 100000
         )
+
+        self.size_classes = QComboBox()
+        self.size_classes.addItem(
+            "Off - same resources for every prediction", "off")
+        self.size_classes.addItem(
+            "davinci - by token size (af3 wrapper policy)", "davinci")
+        self.size_classes.addItem(
+            "Custom file (~/.ppigfinder/af3-size-classes.json)", "custom")
+        self.size_classes.setToolTip(
+            "Sorts predictions from smallest to largest and gives each size "
+            "class its own CPUs, memory, walltime, GPU share and JAX memory "
+            "fraction, as separate submissions (smallest first). When on, the "
+            "CPUs, Memory, Walltime and GRES fields above are ignored. "
+            "'davinci' copies the cluster's af3 wrapper policy for complexes "
+            "and needs the Custom command backend running 'af3'."
+        )
+        slurm.addRow("Group by size", self.size_classes)
 
         quick_submit = QPushButton("Upload + Submit all")
         quick_submit.setToolTip(BUTTON_HELP["Upload + Submit all"])
@@ -1454,11 +1478,37 @@ class AF3SlurmWidget(QWidget):
                 jobs, resources.jobs_per_task, max_tasks
             )
 
-            if len(parts) > 1:
+            plans = None
+
+            if self.size_classes.currentData() != "off":
+                classes = self._size_classes()
+
+                if any(c.extra_args for c in classes):
+                    first = (runner.custom_command or "").split()
+                    program = posixpath.basename(first[0]) if first else ""
+
+                    if runner.mode != "custom" or program != "af3":
+                        raise ValueError(
+                            "This size-class preset adds af3 wrapper "
+                            "options: use the Custom command backend "
+                            "running the 'af3' command, or choose Off."
+                        )
+
+                plans = plan_by_size(
+                    jobs, classes, resources, runner, max_tasks
+                )
+                parts = plans
+
+            if plans is not None or len(parts) > 1:
                 # One Slurm array cannot hold this many tasks: send several
                 # independent submissions, one after another.
-                total_tasks = task_count(
-                    len(jobs), resources.jobs_per_task
+                total_tasks = (
+                    sum(
+                        task_count(len(p.jobs), resources.jobs_per_task)
+                        for p in plans
+                    )
+                    if plans is not None
+                    else task_count(len(jobs), resources.jobs_per_task)
                 )
 
                 if not self.ask(
@@ -1470,10 +1520,16 @@ class AF3SlurmWidget(QWidget):
                     f"Split into {len(parts)} submissions named "
                     f"{part_name(name, 1, len(parts))} ... "
                     f"{part_name(name, len(parts), len(parts))}\n"
-                    f"Partition: {resources.partition or 'default'}  "
-                    f"CPUs: {resources.cpus}  Memory: {resources.memory}  "
-                    f"Walltime: {resources.walltime}  GRES: {resources.gres}\n"
-                    f"Predictions per task: {resources.jobs_per_task}  "
+                    f"Partition: {resources.partition or 'default'}\n"
+                    + (
+                        "Grouped by size, smallest first:\n"
+                        + describe_plans(plans) + "\n"
+                        if plans is not None
+                        else
+                        f"CPUs: {resources.cpus}  Memory: {resources.memory}  "
+                        f"Walltime: {resources.walltime}  GRES: {resources.gres}\n"
+                    )
+                    + f"Predictions per task: {resources.jobs_per_task}  "
                     f"Maximum concurrent tasks: {resources.max_concurrent}\n\n"
                     + ("Prepare, verify and submit all parts?" if submit_after
                        else "Prepare and verify all parts? No Slurm job will be submitted."),
@@ -1832,6 +1888,22 @@ class AF3SlurmWidget(QWidget):
             getattr(profile, "host", "") or "",
             getattr(profile, "username", "") or "",
         )
+
+    def _size_classes(self):
+
+        mode = self.size_classes.currentData()
+
+        if mode == "custom":
+            classes = load_custom_classes()
+
+            if not classes:
+                raise ValueError(
+                    f"No size classes file at {custom_classes_path()}"
+                )
+
+            return classes
+
+        return SIZE_CLASS_PRESETS[mode]
 
     def _remember(self, record):
 

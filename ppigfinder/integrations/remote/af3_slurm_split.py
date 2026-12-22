@@ -74,14 +74,21 @@ def submit_in_parts(
     )
     base.mkdir(parents=True, exist_ok=True, mode=0o700)
 
-    for index, jobs in enumerate(parts, start=1):
+    for index, item in enumerate(parts, start=1):
+
+        # A part is either a plain list of jobs or a PartPlan carrying its
+        # own resources, runner and size-class label.
+        jobs = getattr(item, "jobs", item)
+        part_resources = getattr(item, "resources", None) or resources
+        part_runner = getattr(item, "runner", None) or runner
+        label = getattr(item, "label", "")
 
         experiment = part_name(name, index, total)
 
         try:
             report(
                 f"PART {index}/{total}: preparing {len(jobs)} predictions "
-                f"as {experiment}"
+                f"as {experiment}" + (f" [{label}]" if label else "")
             )
 
             directory = Path(
@@ -92,8 +99,8 @@ def submit_in_parts(
                 jobs,
                 directory / experiment,
                 controller.bundle_path(experiment),
-                runner,
-                resources,
+                part_runner,
+                part_resources,
                 seeds=seeds,
                 use_templates=use_templates,
             )
@@ -113,6 +120,7 @@ def submit_in_parts(
                 "jobs": len(jobs),
                 "tasks": bundle.task_count,
                 "job_id": job_id,
+                "size_class": label,
                 "remote_root": receipt.remote_root,
                 "local_bundle": str(bundle.root),
             }

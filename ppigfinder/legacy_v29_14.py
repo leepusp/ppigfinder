@@ -3856,6 +3856,17 @@ the "Submit AF3" button. Four tabs, left to right:
                   submitting. "Upload only (SFTP)" prepares, uploads and
                   verifies the bundle but starts nothing. "Upload +
                   Submit all" also submits it.
+                  GROUP BY SIZE: "Off" uses the same resources for every
+                  prediction. "davinci" sorts predictions from smallest to
+                  largest (tokens, about one per residue) and sends each
+                  size class as its own submission, smallest first, with
+                  the CPUs, memory, walltime, GPU share (shard) and JAX
+                  memory fraction that the cluster's af3 wrapper uses for
+                  complexes of that size. The fields CPUs/Memory/Walltime/
+                  GRES are then ignored, and it needs the Custom command
+                  backend running "af3". "Custom file" reads your own
+                  classes from ~/.ppigfinder/af3-size-classes.json. One
+                  failed prediction never stops the others.
                   LARGE LISTS: Slurm limits one array to MaxArraySize
                   tasks (1001 on many clusters). When the predictions
                   need more tasks than "Max tasks per submission"

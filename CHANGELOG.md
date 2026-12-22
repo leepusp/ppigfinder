@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- AF3 server panel: new "Group by size" option. Predictions are sorted from smallest to largest (tokens) and sent as separate submissions per size class, each with its own CPUs, memory, walltime, GPU share and JAX memory fraction. Preset `davinci` copies the cluster's `af3` wrapper policy for complexes (read 2026-12-21); a custom JSON file (`~/.ppigfinder/af3-size-classes.json`) is also supported. The confirmation dialog lists every class.
 - AF3 server panel remembers submissions: new local history (`~/.ppigfinder/af3-submissions.json`, no passwords) with Slurm job IDs, remote folders and local bundle folders. After reconnecting, the Monitor tab fills in the IDs of the last submission; new "Previous submissions" list, "Load selected submission", "Recover IDs from server" and "Download all parts" (one folder per part, keeps going if a part fails).
 - Monitor shows a progress summary (completed / running / pending / not successful, counting pending ranges) and an optional auto-refresh timer.
 - Hover balloons now explain every top-bar menu, submenu item and panel button (File, Parameters, Export, Help, Window, Recent Files, System, Project and the view buttons); new module `ui/menu_balloons.py` with a test that fails if a menu item has no explanation.
