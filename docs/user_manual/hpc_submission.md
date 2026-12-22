@@ -109,9 +109,12 @@ Open **Submit AF3**.
    is not an environment-activation test.
 7. Click **Upload + Submit all** (remote) or **Stage + Submit all** (current HPC)
    and review the confirmation.
-8. In **Monitor**, use the returned Slurm job ID and **Refresh array status**. The table shows each task; success means COMPLETED with exit code 0:0.
+8. In **Monitor**, use the returned Slurm job ID and **Refresh array status**. The table shows each task; success means COMPLETED with exit code 0:0. A summary line counts tasks by state, and **Auto-refresh** can update it every few minutes.
 9. In **Results**, download results and logs, then explicitly select
    **Import local AF3 results**. Download is not automatic import.
+
+Long lists and closed sessions are covered in
+[Large lists and previous submissions](#large-lists-and-previous-submissions).
 
 The absolute HPC experiment path is resolved automatically
 after initialization or connection.
@@ -123,6 +126,38 @@ The advanced controls support individual bundle export,
 staging, validation, submission and recovery. Use **Upload only (SFTP)**
 or **Stage only (no submission)** to prepare and verify a new bundle
 without submitting. Later, use **Submit to Slurm** in Advanced submission.
+
+### Large lists and previous submissions
+
+**Large lists.** Slurm limits the size of one job array (`MaxArraySize`,
+1001 on some clusters), and a very large upload in one piece can drop the
+connection. When the loaded predictions need more tasks than **Max tasks
+per submission**, ppigfinder uploads one archive and splits the list into
+several Slurm submissions automatically, then shows every job ID. A
+prediction that fails does not stop the others. If Slurm kills a whole task
+(out of memory, time limit), the remaining predictions of that task are
+lost when **Predictions per task** is above 1. Cluster limits on running
+jobs per user (QOS) apply to all parts together; ask the administrators
+if they are too low. Run a small pilot before sending thousands of
+predictions.
+
+**Previous submissions.** Every submission is remembered in
+`~/.ppigfinder/af3-submissions.json` on the computer and user that made it
+(no passwords are stored). In **Monitor**, the **Previous submissions**
+list reloads the job IDs of a past submission after the program was
+closed; **Load selected submission** fills them in. **Recover IDs from
+server** reads the IDs again from the experiment folder on the cluster,
+and **Recover experiment** does the same for an experiment that is not in
+the history. **Download all parts** retrieves the results of every part
+and needs the local bundle folders (`~/.ppigfinder/af3-bundles/`).
+Submissions made before this feature existed are not in the history: type
+their job IDs once in Monitor. The history is not shared between
+computers.
+
+**Re-running failed predictions.** An output folder that already exists is
+not overwritten (`OUTPUT_EXISTS_OR_UNAVAILABLE`), so a failed prediction
+cannot be resubmitted in the same experiment. Export the failed ones as a
+new experiment.
 
 ### Group by size (optional)
 
@@ -384,6 +419,10 @@ Run `slurm --help` or `slurm prepare --help` for details.
 | Experiment already exists | Choose a new name or recover the existing experiment |
 | No bundle prepared | Prepare and validate the experiment before submission |
 | Submission attempt already exists | Recover the experiment and inspect the queue; do not resubmit blindly |
+| Connection lost while uploading a very large list | Reconnect; large lists are sent as one archive, then split into several submissions. Reduce **Max tasks per submission** if the cluster limits arrays |
+| Closed the program after submitting | **Monitor > Previous submissions > Load selected submission**, or **Recover IDs from server** |
+| Some parts stay pending | Check the cluster limit of running jobs per user; the parts share it |
+| Out-of-memory errors in large complexes | Use **Group by size** with classes that give more memory/GPU to large predictions, and run a pilot |
 
 ## Validation evidence
 
@@ -402,11 +441,17 @@ Current HPC execution without SSH has also passed real
 resource discovery, bundle staging, integrity verification,
 scheduler validation, submission, successful inference, experiment recovery and scientific result import.
 
-The automated regression suite passed 148 tests and
-19 subtests, including seven dedicated CLI regression tests.
+The automated regression suite passed 210 tests and
+19 subtests, including dedicated CLI regression tests.
 
 The simplified graphical submission path has automated
 Qt regression coverage. Complete manual GUI usability testing remains a separate gate.
+
+A list of 4,302 predictions loaded in the graphical interface on a
+Windows desktop was split automatically into five Slurm array submissions
+that the cluster accepted and started. Group by size and the suggested
+resources have automated tests but have not yet been proven on a full
+real run.
 
 Validation on one cluster does not establish compatibility
 with every scheduler, runtime or authentication mechanism.

@@ -4033,7 +4033,7 @@ F) GENOME-WIDE MAP & SAVING
 
     'install': {
         'en': """\
-ppigfinder v2.9.7 — INSTALLATION GUIDE
+ppigfinder v2.10.0 — INSTALLATION GUIDE
 ==================================================================
 
 ppigfinder runs on Windows, Linux and macOS with Python 3.9+.

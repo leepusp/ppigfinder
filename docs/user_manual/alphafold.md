@@ -69,6 +69,11 @@ and reference databases remain external prerequisites.
 **Review resource requests and execution commands against
 the actual cluster policy before production execution.**
 
+For many predictions, the panel splits the list into several Slurm
+submissions, remembers the job IDs, and can optionally group predictions
+by token size with different resources per size
+(see [execution](hpc_submission.md#group-by-size-optional)).
+
 For details, see [execution targets](hpc_submission.md) and [implementation status](../developer/feature_status.md).
 
 ## Other prediction engines

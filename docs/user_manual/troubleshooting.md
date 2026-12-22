@@ -37,6 +37,13 @@ On Windows the check uses WSL when ppigfinder detects HMMER there.
 
 Check whether the exported JSON matches the intended submission target. Public AlphaFold servers and private/HPC wrappers may enforce different limits, naming rules or batch sizes.
 
+## AF3 submission to a cluster
+
+- **Connection drops with thousands of predictions:** reconnect and submit again; the list is sent as one archive and split into several Slurm submissions.
+- **Program closed after submitting:** in Monitor, choose the submission under **Previous submissions** and click **Load selected submission**, or **Recover IDs from server**.
+- **Out-of-memory in large complexes:** use the optional **Group by size** with more memory/GPU for large predictions, and test with a small pilot first.
+- Details: [execution guide](hpc_submission.md#large-lists-and-previous-submissions).
+
 ## AF3 result has missing metrics
 
 Some AF3 folders may be incomplete or may lack files such as `model.cif`, `summary.json`, `confidences.json` or `ranking_scores.csv`. ppigfinder can still parse partial results, but plotting and hotspot analysis require the heavier confidence files.

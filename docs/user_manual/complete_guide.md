@@ -143,6 +143,13 @@ Slurm workflow.
 5. Export, upload, validate and submit the experiment.
 6. Monitor the job and retrieve completed results.
 
+Long prediction lists are split automatically into several Slurm
+submissions, the job IDs are remembered so that monitoring can resume
+after the program is closed, and predictions can optionally be grouped by
+token size with their own resources (**Group by size**). See
+[Large lists and previous submissions](hpc_submission.md#large-lists-and-previous-submissions)
+and [Group by size](hpc_submission.md#group-by-size-optional).
+
 AF3 must be installed separately. A custom executable can be
 configured using official AF3 syntax or an explicit command
 template matching the existing wrapper.

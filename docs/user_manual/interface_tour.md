@@ -35,6 +35,10 @@ mode help and a custom complex builder.
 Submit AF3 restores the classic four-stage navigation:
 Connect, Submit jobs, Monitor and Results. It retains the modern
 backend-specific fields and cluster-independent execution options.
+Menus, submenus and buttons show an explanatory balloon on hover. In
+Submit jobs, **Group by size** optionally orders predictions by token size
+and assigns resources per size; Monitor keeps a history of submissions and
+can auto-refresh the status.
 
 The Right panel selector and adjustable panel dimensions
 remain available.

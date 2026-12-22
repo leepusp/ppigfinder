@@ -11,7 +11,9 @@ prediction jobs.
 For remote AF3 execution, use **Submit AF3**.
 The dedicated workflow supports Slurm resource discovery,
 verified bundle transfer, validation, submission, monitoring,
-cancellation, recovery and result download.
+cancellation, recovery and result download. Long lists are split into
+several submissions, previous submissions can be reloaded from the local
+history, and an optional **Group by size** assigns resources by token size.
 
 See the [Slurm submission guide](hpc_submission.md).
 
@@ -149,6 +151,7 @@ Slurm submission was subsequently validated.
   to prevent duplicate jobs.
 - Automated AlphaFold Server submission is not implemented.
 - Terminal result retrieval has been validated. Scientific
-  import and manual GUI usability require separate validation.
+  import through the remote workflow and Group by size on a full real run
+  require separate validation.
 
 Remote execution remains optional.
