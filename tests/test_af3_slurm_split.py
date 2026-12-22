@@ -123,6 +123,23 @@ class SubmitInPartsTests(unittest.TestCase):
         self.assertEqual(self.controller.submit.call_count, 3)
         self.assertTrue(any("PART 3/3" in m for m in messages))
 
+    def test_on_record_receives_every_part_and_cannot_break_the_run(self):
+
+        seen = []
+
+        def hook(record):
+            seen.append(record)
+            raise OSError("disk full")
+
+        messages = []
+        records = self.run_parts(on_record=hook, report=messages.append)
+
+        self.assertEqual(len(records), 3)
+        self.assertEqual([r["part"] for r in seen], [1, 2, 3])
+        self.assertEqual({r["group"] for r in seen}, {"exp"})
+        self.assertTrue(all(r["local_bundle"] and r["remote_root"] for r in seen))
+        self.assertTrue(any("HISTORY_NOT_SAVED" in m for m in messages))
+
     def test_upload_only_submits_nothing(self):
 
         records = self.run_parts(submit=False)

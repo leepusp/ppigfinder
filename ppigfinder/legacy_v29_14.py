@@ -3865,14 +3865,30 @@ the "Submit AF3" button. Four tabs, left to right:
                   Big bundles are uploaded as one compressed archive.
                   Always test with one prediction first; the cluster's
                   per-user limits decide how many run at once.
-  3. Monitor      The field "Slurm job ID" accepts several IDs separated
-                  by commas (one per submission). "Refresh array status"
-                  fills the table (state, exit code, elapsed time).
-                  "Cancel array" cancels all listed jobs. "Recover
-                  experiment" retrieves the job ID of an existing bundle.
-  4. Results      "Download results and logs" copies them to a local
-                  folder; "Import local AF3 results" loads that folder
-                  into the AF3 table results.
+  3. Monitor      Every upload and submission is remembered on this
+                  computer (~/.ppigfinder/af3-submissions.json; no
+                  passwords), so you can close ppigfinder and come back:
+                  after "Connect to Server" the Slurm job IDs of your
+                  last submission are filled in automatically.
+                  • "Previous submissions" lists earlier runs;
+                    "Load selected submission" brings back their IDs
+                    (several IDs are separated by commas, one per part).
+                  • "Recover IDs from server" asks the cluster for the
+                    ID of each part if the local history lacks them.
+                  • "Refresh array status" fills the table and a summary
+                    line (completed / running / pending / not
+                    successful). "Auto-refresh status every N min" does
+                    it for you while the program stays open.
+                  • "Download all parts" copies the results and logs of
+                    every part into one new folder each.
+                  • "Cancel array" cancels all listed jobs.
+                  • "Recover experiment" does the same for one bundle
+                    opened with "Open existing bundle" (Submit jobs tab).
+  4. Results      "Download results and logs" copies one experiment to a
+                  local folder; "Import local AF3 results" loads a
+                  downloaded folder into the AF3 table results (repeat
+                  for each part). Jobs keep running while the program
+                  is closed.
 Connection drops are reduced by an SSH keep-alive. If an operation
 fails, the message says which part was already submitted; do not resend
 those parts.

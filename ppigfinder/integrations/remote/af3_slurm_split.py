@@ -58,6 +58,7 @@ def submit_in_parts(
     submit=True,
     report=lambda message: None,
     workdir=None,
+    on_record=None,
 ):
     """Upload, verify and (optionally) submit every part, one after another.
 
@@ -105,13 +106,25 @@ def submit_in_parts(
                 job_id = controller.submit(receipt, confirm=True)
 
             record = {
+                "group": name,
                 "experiment": experiment,
+                "part": index,
+                "parts": total,
                 "jobs": len(jobs),
                 "tasks": bundle.task_count,
                 "job_id": job_id,
+                "remote_root": receipt.remote_root,
+                "local_bundle": str(bundle.root),
             }
 
             done.append(record)
+
+            if on_record is not None:
+                try:
+                    on_record(record)
+                except Exception as exc:  # history must never block a run
+                    report(f"HISTORY_NOT_SAVED: {exc}")
+
             report(
                 f"PART {index}/{total}: {experiment} "
                 + (f"SLURM_JOB_ID={job_id}" if submit else "uploaded")

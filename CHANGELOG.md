@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- AF3 server panel remembers submissions: new local history (`~/.ppigfinder/af3-submissions.json`, no passwords) with Slurm job IDs, remote folders and local bundle folders. After reconnecting, the Monitor tab fills in the IDs of the last submission; new "Previous submissions" list, "Load selected submission", "Recover IDs from server" and "Download all parts" (one folder per part, keeps going if a part fails).
+- Monitor shows a progress summary (completed / running / pending / not successful, counting pending ranges) and an optional auto-refresh timer.
 - Hover balloons now explain every top-bar menu, submenu item and panel button (File, Parameters, Export, Help, Window, Recent Files, System, Project and the view buttons); new module `ui/menu_balloons.py` with a test that fails if a menu item has no explanation.
 - Submit AF3 panel: Connect to Server, Discover Slurm resources, Load JSON file(s), Recover experiment, Refresh array status, Cancel array, Download results and Upload + Submit all now have balloons (their help text was keyed by the wrong names).
 - Help: manual and tutorial headers show v2.10.0; the manual documents the Export, Recent Files, System and Project menus and has a new "Submit AF3 via server (Slurm)" section, including automatic splitting of large job lists.

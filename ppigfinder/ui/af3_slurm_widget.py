@@ -11,22 +11,22 @@ import json
 import posixpath
 
 try:
-    from PyQt6.QtCore import QThread, pyqtSignal
+    from PyQt6.QtCore import QThread, QTimer, pyqtSignal
     from PyQt6.QtWidgets import (
         QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
         QFormLayout, QGroupBox, QScrollArea,
         QLineEdit, QComboBox, QSpinBox,
-        QLabel, QPushButton, QPlainTextEdit,
+        QLabel, QPushButton, QPlainTextEdit, QCheckBox,
         QFileDialog, QMessageBox, QTabWidget,
         QTableWidget, QTableWidgetItem, QAbstractItemView,
     )
 except ImportError:
-    from PyQt5.QtCore import QThread, pyqtSignal
+    from PyQt5.QtCore import QThread, QTimer, pyqtSignal
     from PyQt5.QtWidgets import (
         QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
         QFormLayout, QGroupBox, QScrollArea,
         QLineEdit, QComboBox, QSpinBox,
-        QLabel, QPushButton, QPlainTextEdit,
+        QLabel, QPushButton, QPlainTextEdit, QCheckBox,
         QFileDialog, QMessageBox, QTabWidget,
         QTableWidget, QTableWidgetItem, QAbstractItemView,
     )
@@ -41,7 +41,11 @@ from ppigfinder.integrations.remote.af3_slurm_split import (
     submit_in_parts,
     task_count,
 )
-from ppigfinder.integrations.remote.af3_slurm_status import status_rows
+from ppigfinder.integrations.remote.af3_slurm_status import (
+    status_rows,
+    summary_text,
+)
+from ppigfinder.integrations.remote import af3_slurm_history as history
 from ppigfinder.integrations.af3.job_adapter import (
     normalize_protein_jobs,
 )
@@ -78,6 +82,9 @@ BUTTON_HELP = {
     "Connect to Server": "Opens the SSH session with the host, user and password or key above. The password is typed here, never stored.",
     "Discover Slurm resources": "Asks the cluster which partitions, GPUs and limits exist, to help fill the resource fields.",
     "Load JSON file(s) from disk": "Loads AF3 input files from disk. Use one file to test with a single prediction.",
+    "Load selected submission": "Brings back the Slurm job IDs of the submission chosen above (one ID per part).",
+    "Recover IDs from server": "Asks the server for the job ID of each part of the selected submission. Use it if the local history lacks them.",
+    "Download all parts": "Downloads the results and logs of every part of the selected submission, each into its own new folder.",
     "Recover experiment": "After opening an existing bundle: finds it on the server and recovers its Slurm job ID, if it was submitted.",
     "Refresh array status": "Updates the table with the state of each task. Accepts several comma-separated job IDs, one per submission.",
     "Cancel array": "Cancels every Slurm job listed in the job ID field. Finished tasks keep their results.",
@@ -604,11 +611,39 @@ class AF3SlurmWidget(QWidget):
 
         text_field(monitor, "job_id", "Slurm job ID")
 
+        self.history_combo = QComboBox()
+        self.history_combo.setToolTip(
+            "Submissions made from this computer (kept in "
+            "~/.ppigfinder/af3-submissions.json, no passwords). "
+            "Select one to bring back its Slurm job IDs."
+        )
+        monitor.addRow("Previous submissions", self.history_combo)
+
         buttons(monitor, [
-            ("Recover experiment", self.recover_experiment),
+            ("Load selected submission", self.load_selected_submission),
+            ("Recover IDs from server", self.recover_group_ids),
             ("Refresh array status", self.refresh_status),
             ("Cancel array", self.cancel_array),
+            ("Download all parts", self.download_all_parts),
+            ("Recover experiment", self.recover_experiment),
         ])
+
+        self.auto_refresh = QCheckBox("Auto-refresh status every")
+        self.auto_refresh_minutes = QSpinBox()
+        self.auto_refresh_minutes.setRange(1, 240)
+        self.auto_refresh_minutes.setValue(5)
+        self.auto_refresh_minutes.setSuffix(" min")
+        auto_row = QHBoxLayout()
+        auto_row.addWidget(self.auto_refresh)
+        auto_row.addWidget(self.auto_refresh_minutes)
+        auto_row.addStretch(1)
+        monitor.addRow(auto_row)
+        self._auto_timer = QTimer(self)
+        self._auto_timer.timeout.connect(self._auto_refresh_tick)
+        self.auto_refresh.toggled.connect(self._toggle_auto_refresh)
+        self.auto_refresh_minutes.valueChanged.connect(
+            lambda *_: self._toggle_auto_refresh(self.auto_refresh.isChecked())
+        )
 
         results = group("Download / import results", results_layout)
         buttons(results, [
@@ -631,12 +666,16 @@ class AF3SlurmWidget(QWidget):
         self.status_table.setEditTriggers(no_edit.NoEditTriggers)
         self.status_table.horizontalHeader().setStretchLastSection(True)
         self.status_table.setMinimumHeight(140)
+        self.status_summary = QLabel("No status loaded yet.")
+        monitor_layout.addWidget(self.status_summary)
         monitor_layout.addWidget(self.status_table, 1)
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMinimumHeight(130)
         self.log.setMaximumBlockCount(2000)
+        self._history_groups = []
+        self.refresh_history()
 
         monitor_layout.addWidget(self.log, 1)
         connect_layout.addStretch()
@@ -1094,6 +1133,8 @@ class AF3SlurmWidget(QWidget):
             else "SSH/SFTP_CONNECTED"
         )
 
+        self.refresh_history(autofill=True)
+
     def disconnect_remote(self):
 
         if self.busy:
@@ -1467,6 +1508,7 @@ class AF3SlurmWidget(QWidget):
                         use_templates=templates,
                         submit=submit_after,
                         report=self.report_threadsafe,
+                        on_record=self._remember,
                     ),
                     finished_parts,
                 )
@@ -1677,6 +1719,8 @@ class AF3SlurmWidget(QWidget):
 
         self.receipt = receipt
 
+        self._remember_receipt(receipt)
+
         self.report(
             f"UPLOAD_VERIFIED={receipt.remote_root}"
         )
@@ -1730,6 +1774,9 @@ class AF3SlurmWidget(QWidget):
 
         self.fields["job_id"].setText(job_id)
 
+        if self.receipt is not None:
+            self._remember_receipt(self.receipt, job_id)
+
         self.report(f"SLURM_JOB_ID={job_id}")
 
         self.operation_status.setText(
@@ -1770,9 +1817,297 @@ class AF3SlurmWidget(QWidget):
                 )
 
         self.status_table.resizeColumnsToContents()
+        self.status_summary.setText(summary_text(rows))
 
         # Raw scheduler output stays in the log for troubleshooting.
         self.report(json.dumps(result, indent=2))
+
+    # ── History of submissions (survives closing the program) ──────
+
+    def _identity(self):
+
+        profile = getattr(self.transport, "profile", None)
+
+        return (
+            getattr(profile, "host", "") or "",
+            getattr(profile, "username", "") or "",
+        )
+
+    def _remember(self, record):
+
+        host, user = self._identity()
+
+        if not host:
+            return
+
+        entry = dict(record)
+        entry["host"] = host
+        entry["user"] = user
+
+        history.add_record(entry)
+
+    def _remember_safely(self, record):
+
+        try:
+            self._remember(record)
+        except Exception as exc:
+            self.report(f"HISTORY_NOT_SAVED: {exc}")
+
+    def _remember_receipt(self, receipt, job_id=None):
+
+        try:
+            remote = receipt.remote_root
+            name = posixpath.basename(remote)
+            bundle = self.bundle
+
+            self._remember({
+                "group": name,
+                "experiment": name,
+                "part": 1,
+                "parts": 1,
+                "jobs": getattr(receipt, "job_count", 0),
+                "tasks": getattr(receipt, "task_count", 0),
+                "remote_root": remote,
+                "job_id": job_id or "",
+                "local_bundle": (
+                    str(bundle.root) if bundle is not None else ""
+                ),
+            })
+
+            self.refresh_history()
+
+        except Exception as exc:
+            self.report(f"HISTORY_NOT_SAVED: {exc}")
+
+    def refresh_history(self, autofill=False, select=None):
+
+        host, user = self._identity()
+
+        self._history_groups = history.group_submissions(
+            history.load_records(host=host or None, user=user or None)
+        )
+
+        self.history_combo.clear()
+
+        for item in self._history_groups:
+            self.history_combo.addItem(item["label"])
+
+        if select:
+            for index, item in enumerate(self._history_groups):
+                if item["group"] == select:
+                    self.history_combo.setCurrentIndex(index)
+
+        if autofill and self._history_groups and not self.value("job_id"):
+            ids = self._history_groups[0]["job_ids"]
+
+            if ids:
+                self.fields["job_id"].setText(",".join(ids))
+                self.report(
+                    "LOADED_LAST_SUBMISSION="
+                    + self._history_groups[0]["group"]
+                    + " SLURM_JOB_IDS=" + ",".join(ids)
+                )
+
+    def _selected_group(self):
+
+        index = self.history_combo.currentIndex()
+
+        if index < 0 or index >= len(self._history_groups):
+            self.fail("No previous submission selected.")
+            return None
+
+        return self._history_groups[index]
+
+    def load_selected_submission(self):
+
+        item = self._selected_group()
+
+        if item is None:
+            return
+
+        if not item["job_ids"]:
+            self.fail(
+                "No Slurm job IDs recorded for this submission "
+                "(upload only?). Try Recover IDs from server."
+            )
+            return
+
+        self.fields["job_id"].setText(",".join(item["job_ids"]))
+        self.report(
+            f"SLURM_JOB_IDS={','.join(item['job_ids'])}"
+        )
+
+    def recover_group_ids(self):
+
+        controller = self.require_controller()
+
+        if controller is None:
+            return
+
+        item = self._selected_group()
+
+        if item is None:
+            return
+
+        records = list(item["records"])
+        group = item["group"]
+
+        def operation():
+
+            found = []
+
+            for number, record in enumerate(records, start=1):
+
+                local = record.get("local_bundle") or ""
+                outcome = dict(record)
+
+                self.report_threadsafe(
+                    f"RECOVER {number}/{len(records)}: "
+                    f"{record.get('experiment')}"
+                )
+
+                if not local or not Path(local).is_dir():
+                    outcome["error"] = "local bundle folder not found"
+                else:
+                    try:
+                        _, job_id, _ = controller.recover_bundle(local)
+                        if job_id:
+                            outcome["job_id"] = job_id
+                    except Exception as exc:
+                        outcome["error"] = str(exc)
+
+                found.append(outcome)
+
+            return found
+
+        def done(found):
+
+            for record in found:
+                if record.get("job_id") and not record.get("error"):
+                    self._remember_safely({
+                        "remote_root": record.get("remote_root", ""),
+                        "job_id": record["job_id"],
+                    })
+
+            ids = [
+                str(r["job_id"]) for r in found
+                if r.get("job_id") and not r.get("error")
+            ]
+
+            for record in found:
+                if record.get("error"):
+                    self.report(
+                        f"RECOVER_FAILED {record.get('experiment')}: "
+                        f"{record['error']}"
+                    )
+
+            if ids:
+                self.fields["job_id"].setText(",".join(ids))
+                self.report("SLURM_JOB_IDS=" + ",".join(ids))
+
+            self.refresh_history(select=group)
+
+        self.launch(operation, done)
+
+    def download_all_parts(self):
+
+        controller = self.require_controller()
+
+        if controller is None:
+            return
+
+        item = self._selected_group()
+
+        if item is None:
+            return
+
+        directory = QFileDialog.getExistingDirectory(
+            self, "Select local download parent directory"
+        )
+
+        if not directory:
+            return
+
+        records = list(item["records"])
+
+        if not self.ask(
+            "Download all parts",
+            f"Download the currently available results and logs of "
+            f"{len(records)} submission(s) into separate folders under "
+            f"{directory}? Running jobs may produce more files later.",
+        ):
+            return
+
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+
+        def operation():
+
+            outcomes = []
+
+            for number, record in enumerate(records, start=1):
+
+                name = record.get("experiment", f"part{number}")
+                local = record.get("local_bundle") or ""
+                target = Path(directory) / f"{name}_results_{stamp}"
+
+                self.report_threadsafe(
+                    f"DOWNLOAD {number}/{len(records)}: {name}"
+                )
+
+                try:
+                    if not local or not Path(local).is_dir():
+                        raise FileNotFoundError(
+                            "local bundle folder not found: " + (local or "?")
+                        )
+
+                    receipt, _, _ = controller.recover_bundle(local)
+                    controller.download_results(receipt, target)
+                    outcomes.append((name, str(target), ""))
+
+                except Exception as exc:
+                    outcomes.append((name, str(target), str(exc)))
+
+            return outcomes
+
+        def done(outcomes):
+
+            good = [o for o in outcomes if not o[2]]
+
+            for name, target, error in outcomes:
+                self.report(
+                    f"DOWNLOADED {name} -> {target}" if not error
+                    else f"DOWNLOAD_FAILED {name}: {error}"
+                )
+
+            self.operation_status.setText(
+                f"Downloaded {len(good)} of {len(outcomes)} parts "
+                f"into {directory}. Use Import local AF3 results "
+                "(Results tab) for each folder."
+            )
+
+        self.launch(operation, done)
+
+    def _toggle_auto_refresh(self, enabled):
+
+        if enabled:
+            self._auto_timer.start(
+                self.auto_refresh_minutes.value() * 60000
+            )
+        else:
+            self._auto_timer.stop()
+
+    def _auto_refresh_tick(self):
+
+        if self.busy or self.controller is None:
+            return
+
+        try:
+            if not parse_job_ids(self.value("job_id")):
+                return
+        except ValueError:
+            return
+
+        self.refresh_status()
 
     def cancel_array(self):
 
@@ -1939,6 +2274,8 @@ class AF3SlurmWidget(QWidget):
 
         self.receipt = receipt
         self.fields["job_id"].setText(job_id or "")
+
+        self._remember_receipt(receipt, job_id)
 
         self.report(
             f"RECOVERED_EXPERIMENT={receipt.remote_root}"

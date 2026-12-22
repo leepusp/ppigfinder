@@ -125,7 +125,7 @@ BALLOONS: dict[str, tuple[str, str]] = {
     "neighborhood": ("Neighborhood", "ORFs next to the selected one with their domains and strands. Useful for genomic-context and operon analysis."),
     "hmm": ("HMM", "Manage HMM profiles: load, search and view hits against all ORFs."),
     "alphafold": ("AlphaFold", "Build AlphaFold 3 jobs from selected ORFs (pairs, all-vs-all, genomic or neighbour interactome, HMM hits). Exports JSON for the server, ColabFold or Slurm."),
-    "submit af3": ("Submit AF3", "Send AlphaFold 3 jobs to a Slurm cluster over SSH. Tabs: Connect, Submit jobs (resources, upload, submit; big lists are split automatically), Monitor (job status) and Results."),
+    "submit af3": ("Submit AF3", "Send AlphaFold 3 jobs to a Slurm cluster over SSH. Tabs: Connect, Submit jobs (resources, upload, submit; big lists are split automatically), Monitor (job status, previous submissions, download) and Results."),
     "af3 table results": ("AF3 table results", "Ranked table of predicted pairs: ipTM, PAE_min, contact maps, interface windows and motifs."),
     "ppi map": ("PPI Map", "Genome-wide arcs joining predicted partners, coloured by confidence. Good for spotting operon-like clusters."),
     "ppi analysis": ("PPI Analysis", "Six views of the interactome: per-ORF scatter, histogram, ROC, PAE_min versus ipTM, genomic density and Pfam by Pfam heatmap."),
