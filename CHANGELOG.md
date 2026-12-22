@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Hover balloons now explain every top-bar menu, submenu item and panel button (File, Parameters, Export, Help, Window, Recent Files, System, Project and the view buttons); new module `ui/menu_balloons.py` with a test that fails if a menu item has no explanation.
+- Submit AF3 panel: Connect to Server, Discover Slurm resources, Load JSON file(s), Recover experiment, Refresh array status, Cancel array, Download results and Upload + Submit all now have balloons (their help text was keyed by the wrong names).
+- Help: manual and tutorial headers show v2.10.0; the manual documents the Export, Recent Files, System and Project menus and has a new "Submit AF3 via server (Slurm)" section, including automatic splitting of large job lists.
+- Removed a stray emoji variation selector left in some menu labels.
 - Fixed PDF/figure export failing with "type object 'QPrinter' has no attribute 'RenderMode'" on PyQt6: the enum is `QPrinter.PrinterMode.HighResolution`.
 - AF3 server panel: large screens are split automatically into several Slurm
   submissions (new field "Max tasks per submission", default 1000 to fit the

@@ -158,6 +158,11 @@ def main() -> int:
         with _PpigStartupTimer("post_startup.apply_text_fallback_to_window"):
             apply_text_fallback_to_window(window)
 
+    def post_startup_menu_balloons():
+        with _PpigStartupTimer("post_startup.apply_menu_balloons"):
+            from ppigfinder.ui.menu_balloons import apply_menu_balloons
+            apply_menu_balloons(window)
+
     def post_startup_dependency_check():
         with _PpigStartupTimer("post_startup._check_dependencies_at_startup"):
             _check_dependencies_at_startup()
@@ -170,6 +175,8 @@ def main() -> int:
     QTimer.singleShot(1000, post_startup_modular_actions)
     QTimer.singleShot(1300, post_startup_compact_tabs)
     QTimer.singleShot(1700, post_startup_text_fallback)
+    QTimer.singleShot(2000, post_startup_menu_balloons)
+    QTimer.singleShot(3200, post_startup_menu_balloons)
     QTimer.singleShot(2600, post_startup_dependency_check)
 
     _ppig_startup_log("app.exec.enter", 0.0, "entering Qt event loop")

@@ -3578,7 +3578,7 @@ def t(key: str) -> str:
 HELP_CONTENT = {
     'manual': {
         'en': """\
-ppigfinder v2.9.11.3 — v29.11.3
+ppigfinder v2.10.0 — build v29.14
 ==================================================================
 USER MANUAL
 ==================================================================
@@ -3624,9 +3624,16 @@ TOOLBAR (left to right)
 
 MENU BAR  (top of window, all items styled with a thin border and
            lightly rounded corners so you can tell they are clickable)
-  • File         Load genome, Save/Open Project, exports, quit.
-                 Includes "📷 Export Figure" (Ctrl+Shift+P) — see below.
-  • Parameters   ORF, BLAST and HMM/Pfam thresholds.
+  Hover any menu, submenu item or panel button for a short explanation.
+  • File         Load genome / HMM / AF3 results, Save/Open Project,
+                 export ORFs and figures, quit.
+                 Includes "Export Figure" (Ctrl+Shift+P) — see below.
+  • Parameters   ORF, BLAST and HMM/Pfam settings; genome map and PPI
+                 plot display options.
+  • Export       Every export in one place: genome map (PDF), ORF tables
+                 and FASTA, PPI map (SVG/TSV), PPI Analysis views
+                 (SVG/PNG), AF3 tables, motifs, anchor windows, whole
+                 window PDF.
   • Help         This manual, the tutorial, the installation guide,
                  System Check, topic guides, references, About.
   • Window       Size presets, custom size, fullscreen (F11).
@@ -3634,12 +3641,25 @@ MENU BAR  (top of window, all items styled with a thin border and
   Right of Window, the right-panel views are exposed as DIRECT, always-
   visible buttons (no extra dropdown to open):
 
-    Genome · BLAST query · BLAST results · DNA · Protein · Domains ·
-    Neighborhood · HMM · AlphaFold · Submit AF3 · Results · PPI Map
+    Genome · BLAST Q · BLAST R · DNA · Protein · Domains ·
+    Neighborhood · HMM · AlphaFold · Submit AF3 · AF3 table results ·
+    PPI Map · PPI Analysis
 
   Click any of them to switch the right panel. The button of the view
   currently open is highlighted with a soft blue accent. Ctrl+1 …
   Ctrl+9 jump to the first nine views.
+
+  At the far right (added a moment after start-up):
+  • Recent Files Genome files opened before; click to reopen. "Clear
+                 recent files" empties the list (files are not deleted).
+  • System       Capabilities and Integrations (which tools were found),
+                 Remote Connections (SSH/SFTP profiles; passwords and
+                 keys are never stored), Export AF3 Server JSON,
+                 Prepare Native AF3 JSON from selected ORFs, Import AF3
+                 Results Folder, Export AF3 Results Table.
+  • Project      Export / Import Project Snapshot v3: a versioned
+                 .ppigfinder.json copy of the whole analysis to share or
+                 archive. (File → Save Project keeps your working file.)
 
 KEYBOARD — WINDOW SCREENSHOT  (Ctrl+Shift+P)
   Press Ctrl+Shift+P from anywhere in the app to capture the entire
@@ -3806,6 +3826,58 @@ colour-coded by confidence (PAE_min or ipTM). Use it to spot operon-
 like interaction clusters across the whole genome.
 
 ==================================================================
+SUBMIT AF3 VIA SERVER  (Slurm cluster over SSH)
+==================================================================
+Runs the AlphaFold 3 predictions you built on a Slurm cluster, from
+the "Submit AF3" button. Four tabs, left to right:
+
+  1. Connect      Host, user, port and authentication. With Password,
+                  type it in the field (it is never stored). "Connect
+                  to Server" opens the session. Choose the Backend:
+                  "Custom command" runs any command, with {json_path},
+                  {job_name} and {output_dir} filled in for each
+                  prediction, e.g. on a cluster where "af3" is already
+                  on the PATH:
+                    af3 --json-path {json_path} --job-name {job_name}
+                        --workdir {output_dir} --stage all
+                        --executor local
+                  "Official Python" needs the model and database
+                  directories configured.
+  2. Submit jobs  "Load jobs from current session" (all predictions
+                  built here) or "Load JSON file(s) from disk" (use ONE
+                  file to test with a single prediction). Then the Slurm
+                  resources, with an example under the fields:
+                    Partition (e.g. max50) · Memory (e.g. 128G) ·
+                    Walltime (HH:MM:SS, e.g. 04:00:00 — large complexes
+                    need much more) · GPU/GRES (e.g. shard:10 or gpu:1) ·
+                    CPUs per task · Predictions per task ·
+                    Maximum concurrent tasks · Max tasks per submission.
+                  "Preview AF3 command" shows the first command without
+                  submitting. "Upload only (SFTP)" prepares, uploads and
+                  verifies the bundle but starts nothing. "Upload +
+                  Submit all" also submits it.
+                  LARGE LISTS: Slurm limits one array to MaxArraySize
+                  tasks (1001 on many clusters). When the predictions
+                  need more tasks than "Max tasks per submission"
+                  (default 1000), ppigfinder splits them into several
+                  submissions (name_part01, name_part02, …), each a
+                  verified bundle and its own array, after you confirm.
+                  Big bundles are uploaded as one compressed archive.
+                  Always test with one prediction first; the cluster's
+                  per-user limits decide how many run at once.
+  3. Monitor      The field "Slurm job ID" accepts several IDs separated
+                  by commas (one per submission). "Refresh array status"
+                  fills the table (state, exit code, elapsed time).
+                  "Cancel array" cancels all listed jobs. "Recover
+                  experiment" retrieves the job ID of an existing bundle.
+  4. Results      "Download results and logs" copies them to a local
+                  folder; "Import local AF3 results" loads that folder
+                  into the AF3 table results.
+Connection drops are reduced by an SSH keep-alive. If an operation
+fails, the message says which part was already submitted; do not resend
+those parts.
+
+==================================================================
 PROJECTS & PERSISTENCE
 ==================================================================
   • File → Save Project       single self-contained JSON workspace
@@ -3830,7 +3902,7 @@ the toolbar badges (✅ / ❌ per backend). See Help → System Check.
 
     'tutorial': {
         'en': """\
-ppigfinder v2.9.7 — STEP-BY-STEP TUTORIAL
+ppigfinder v2.10.0 — STEP-BY-STEP TUTORIAL
 ==================================================================
 
 This walkthrough takes a bacterial genome from FASTA to ranked,
@@ -8427,6 +8499,13 @@ class ppigFinderApp(QMainWindow):
                     child.setToolTip(child.text() or "")
             if tip:
                 act.setToolTip(tip)
+
+        # Richer explanations for every menu, submenu item and panel button.
+        try:
+            from ppigfinder.ui.menu_balloons import apply_menu_balloons
+            apply_menu_balloons(self)
+        except Exception:
+            pass
 
     def _switch_right_view_by_index(self, idx):
         """Switch the right panel to a tab by its index (used by Panels menu)."""

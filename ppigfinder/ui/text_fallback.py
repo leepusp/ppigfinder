@@ -86,6 +86,7 @@ def clean_ui_text(text: str) -> str:
         text = text.replace(old, new)
 
     text = _EMOJI_RE.sub("", text)
+    text = text.replace("\ufe0f", "")
     lines = (re.sub(r"[^\S\n]+", " ", line).strip() for line in text.splitlines())
     return "\n".join(lines).strip()
 

@@ -75,6 +75,15 @@ BUTTON_HELP = {
         "(it can be thousands). To test with a single prediction use "
         "'Load JSON file(s) from disk'."
     ),
+    "Connect to Server": "Opens the SSH session with the host, user and password or key above. The password is typed here, never stored.",
+    "Discover Slurm resources": "Asks the cluster which partitions, GPUs and limits exist, to help fill the resource fields.",
+    "Load JSON file(s) from disk": "Loads AF3 input files from disk. Use one file to test with a single prediction.",
+    "Recover experiment": "After opening an existing bundle: finds it on the server and recovers its Slurm job ID, if it was submitted.",
+    "Refresh array status": "Updates the table with the state of each task. Accepts several comma-separated job IDs, one per submission.",
+    "Cancel array": "Cancels every Slurm job listed in the job ID field. Finished tasks keep their results.",
+    "Download results and logs": "Copies the results and log files of the experiment from the server to a local folder.",
+    "Import local AF3 results": "Loads the downloaded folder into the AF3 table results. Downloading alone does not import.",
+    "Upload + Submit all": "Prepares the bundle, uploads it, verifies it and submits it to Slurm. Large lists are split into several submissions after you confirm.",
     "Export bundle": "Writes the job files and Slurm scripts to a local folder without connecting.",
     "Open existing bundle": "Reuses a bundle that was exported earlier.",
     "Upload bundle (no submission)": "Sends the bundle to the cluster and verifies it, but starts no job.",
@@ -538,6 +547,7 @@ class AF3SlurmWidget(QWidget):
         )
 
         quick_submit = QPushButton("Upload + Submit all")
+        quick_submit.setToolTip(BUTTON_HELP["Upload + Submit all"])
         self._quick_submit_button = quick_submit
 
         quick_submit.clicked.connect(
