@@ -299,36 +299,67 @@ def plan_sorted(jobs, resources, runner, max_tasks):
                    label="sorted by size")]
 
 
-def suggest_classes(jobs, count, defaults):
+def suggest_classes(jobs, count, defaults, reference=None):
     """Propose ``count`` classes from the tokens of the loaded predictions.
 
     Limits are quantiles of the real size distribution, rounded up to a
-    multiple of 100 tokens. Every class starts with ``defaults`` (a
-    SizeClass whose resources are the user's form values) so the user only
-    adjusts what differs on their cluster.
+    multiple of 100 tokens. Without ``reference`` every class starts with
+    ``defaults`` (a SizeClass holding the user's form values). With a
+    ``reference`` table (any list of SizeClass, e.g. a preset), each class
+    takes the resources that the reference gives to the largest prediction
+    that falls in it, so memory, CPUs, walltime and GRES grow with size.
     """
 
     sizes = sorted(job_tokens(j) for j in jobs)
     count = max(1, int(count))
 
     if not sizes or count == 1:
-        return (replace(defaults, label="all sizes", max_tokens=None),)
+        limits = [None]
+    else:
+        limits = []
 
-    limits = []
+        for i in range(1, count):
+            value = sizes[min(len(sizes) - 1, (len(sizes) * i) // count)]
+            rounded = max(100, -(-value // 100) * 100)
 
-    for i in range(1, count):
-        value = sizes[min(len(sizes) - 1, (len(sizes) * i) // count)]
-        rounded = max(100, -(-value // 100) * 100)
+            if not limits or rounded > limits[-1]:
+                limits.append(rounded)
 
-        if not limits or rounded > limits[-1]:
-            limits.append(rounded)
+        limits.append(None)
 
-    limits.append(None)
+    result = []
+    lower = 0
 
-    return tuple(
-        replace(defaults, label=class_label(i, limits), max_tokens=limit)
-        for i, limit in enumerate(limits)
-    )
+    for i, limit in enumerate(limits):
+        base = replace(
+            defaults,
+            label=class_label(i, limits) if len(limits) > 1 else "all sizes",
+            max_tokens=limit,
+        )
+
+        if reference and sizes:
+            inside = [
+                t for t in sizes
+                if t > lower and (limit is None or t <= limit)
+            ]
+            top = max(inside) if inside else (limit or lower or sizes[-1])
+            ref = choose_class(top, reference)
+            base = replace(
+                base,
+                cpus=ref.cpus,
+                memory=ref.memory,
+                walltime=ref.walltime,
+                gres=ref.gres,
+                extra_args=ref.extra_args,
+                partition=ref.partition or defaults.partition,
+            )
+
+        result.append(base)
+
+        if limit is not None:
+            lower = limit
+
+    return tuple(result)
 
 
 def size_summary(jobs) -> str:

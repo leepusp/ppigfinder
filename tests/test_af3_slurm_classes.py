@@ -114,6 +114,20 @@ class ClassTests(unittest.TestCase):
         build_classes([[c.max_tokens or "", c.partition, c.cpus, c.memory, c.walltime, c.gres, ""] for c in classes])
         self.assertEqual(len(suggest_classes([], 3, base)), 1)
 
+    def test_suggest_with_reference_scales_resources_with_size(self):
+        jobs = [job(f"p{i}", 50 * (i + 1), 50 * (i + 1)) for i in range(30)]
+        base = SizeClass("", None, 8, "128G", "12:00:00", "gpu:1", "", "q1")
+        ref = DAVINCI_MULTIMER
+        classes = suggest_classes(jobs, 3, base, ref)
+        mems = [int(c.memory[:-1]) for c in classes]
+        self.assertEqual(mems, sorted(mems))
+        self.assertGreater(mems[-1], mems[0])
+        biggest = max(job_tokens(j) for j in jobs)
+        self.assertEqual(classes[-1].gres, choose_class(biggest, ref).gres)
+        self.assertTrue(all(c.partition == "q1" for c in classes))   # ref has no partition
+        build_classes([[c.max_tokens or "", c.partition, c.cpus, c.memory, c.walltime, c.gres, c.extra_args]
+                       for c in classes])
+
     def test_build_and_save_classes_validate_input(self):
         rows = [["500", "", "4", "64G", "04:00:00", "gpu:1", ""],
                 ["", "big", "16", "256G", "2-00:00:00", "gpu:2", "--flag"]]
@@ -243,6 +257,14 @@ def test_dialog_suggests_classes_from_loaded_jobs():
     dialog.suggest_count.setValue(2)
     dialog.suggest()
     assert dialog.table.rowCount() == 2
+    dialog.reference.setCurrentIndex(dialog.reference.findData("davinci (af3 wrapper policy for complexes)"))
+    dialog.suggest_count.setValue(3)
+    dialog.suggest()
+    gres = [dialog.table.item(r, 5).text() for r in range(dialog.table.rowCount())]
+    assert gres[0] != gres[-1]
+    dialog.suggest_count.setValue(2)
+    dialog.reference.setCurrentIndex(0)
+    dialog.suggest()
     dialog.save_and_close()
     assert len(load_custom_classes()) == 2
 

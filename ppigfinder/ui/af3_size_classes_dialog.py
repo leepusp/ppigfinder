@@ -77,13 +77,29 @@ class SizeClassesDialog(QDialog):
             suggest = QPushButton("Suggest from my predictions")
             suggest.setToolTip(
                 "Sets the token limits from the real size distribution of the "
-                "loaded predictions (equal-sized groups). Every class starts "
-                "with the resources of the Submit jobs form; edit what "
-                "should differ."
+                "loaded predictions (equal-sized groups) and, if a reference is "
+                "chosen below, the resources of each class. Otherwise every "
+                "class starts with the Submit jobs form values. Always "
+                "review the table."
             )
             suggest.clicked.connect(self.suggest)
             suggest_row.addWidget(suggest)
             layout.addLayout(suggest_row)
+
+            reference_row = QHBoxLayout()
+            reference_row.addStretch(1)
+            reference_row.addWidget(QLabel("Resources for each class from:"))
+            self.reference = QComboBox()
+            self.reference.addItem("Submit jobs form (same for all)", "")
+            for name in PRESETS:
+                self.reference.addItem(f"Reference: {name}", name)
+            self.reference.setToolTip(
+                "The reference table sets CPUs, memory, walltime and GPU/GRES "
+                "of each suggested class from the largest prediction in it. "
+                "Presets are examples: check them against your cluster."
+            )
+            reference_row.addWidget(self.reference)
+            layout.addLayout(reference_row)
 
         row = QHBoxLayout()
         add = QPushButton("Add class")
@@ -158,8 +174,12 @@ class SizeClassesDialog(QDialog):
         base = self.defaults or SizeClass(
             "", None, 8, "128G", "12:00:00", "gpu:1"
         )
+        name = self.reference.currentData() if hasattr(self, "reference") else ""
         self.set_classes(
-            suggest_classes(self.jobs, self.suggest_count.value(), base)
+            suggest_classes(
+                self.jobs, self.suggest_count.value(), base,
+                PRESETS.get(name) if name else None,
+            )
         )
 
     def load_preset(self):
