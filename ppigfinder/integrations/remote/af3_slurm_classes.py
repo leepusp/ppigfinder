@@ -4,16 +4,16 @@ A "size class" is a range of tokens (about one per residue) with its own
 Slurm resources. Predictions are sorted from the smallest to the largest,
 sent as separate submissions per class, and the smallest class goes first.
 
-The ``davinci`` preset copies the policy of the cluster's ``af3`` wrapper
-for multi-chain complexes (CPU, memory, GPU share and JAX memory fraction
-by token count). It is a copy: if the cluster changes its policy, update
-this table or use a custom JSON file (see ``load_custom_classes``).
+Nothing here is specific to one cluster: the classes are defined by the
+user (table in the GUI, stored in ``~/.ppigfinder/af3-size-classes.json``).
+The built-in presets are only starting points; ``davinci`` is a copy of the
+policy of that cluster's ``af3`` wrapper and may be outdated.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 
@@ -25,7 +25,8 @@ class SizeClass:
     memory: str
     walltime: str
     gres: str
-    extra_args: str = ""        # appended to the custom (af3) command
+    extra_args: str = ""        # appended to the custom command (optional)
+    partition: str = ""         # blank = the Partition field of the form
 
 
 # Source: /home/public/davinci/bin/af3 (resource_policy "multimer" and
@@ -43,10 +44,127 @@ DAVINCI_MULTIMER = (
               "--xla-mem-fraction 0.95 --xla-preallocate true"),
 )
 
-PRESETS = {"davinci": DAVINCI_MULTIMER}
+# Generic starting point: values are placeholders to be edited for the
+# user's own cluster.
+EXAMPLE = (
+    SizeClass("up to 500 tokens", 500, 4, "64G", "04:00:00", "gpu:1"),
+    SizeClass("501-1000 tokens", 1000, 8, "128G", "12:00:00", "gpu:1"),
+    SizeClass("over 1000 tokens", None, 16, "256G", "2-00:00:00", "gpu:1"),
+)
+
+# label shown in the GUI -> classes
+PRESETS = {
+    "Example (edit for your cluster)": EXAMPLE,
+    "davinci (af3 wrapper policy for complexes)": DAVINCI_MULTIMER,
+}
+
+
+def validate_classes(classes) -> None:
+    """Raise ValueError with a clear message if the table is unusable."""
+
+    from ppigfinder.structure_prediction.af3_slurm_bundle import (
+        AF3SlurmConfig,
+        _validate_resources,
+    )
+
+    classes = tuple(classes)
+
+    if not classes:
+        raise ValueError("Define at least one size class")
+
+    limits = [c.max_tokens for c in classes]
+
+    if any(x is not None and (type(x) is not int or x < 1) for x in limits):
+        raise ValueError("'Up to tokens' must be a positive whole number")
+
+    if limits[-1] is not None or any(x is None for x in limits[:-1]):
+        raise ValueError(
+            "Only the last class may have no token limit, and it must"
+        )
+
+    bounded = limits[:-1]
+
+    if any(b <= a for a, b in zip(bounded, bounded[1:])):
+        raise ValueError("Token limits must increase from top to bottom")
+
+    for item in classes:
+        try:
+            _validate_resources(AF3SlurmConfig(
+                cpus=item.cpus, memory=item.memory,
+                walltime=item.walltime, gres=item.gres,
+                partition=item.partition,
+            ))
+        except (ValueError, TypeError) as exc:
+            raise ValueError(f"Class '{item.label}': {exc}") from exc
+
+
+def class_label(index: int, limits) -> str:
+    """Readable name of class ``index`` given every class's upper limit."""
+
+    limit = limits[index]
+    previous = limits[index - 1] if index > 0 else None
+
+    if limit is None:
+        return "all sizes" if index == 0 else f"over {previous} tokens"
+
+    if previous is None:
+        return f"up to {limit} tokens"
+
+    return f"{previous + 1}-{limit} tokens"
+
+
+def build_classes(rows):
+    """Turn table rows (strings) into validated SizeClass objects.
+
+    Each row: (max_tokens, partition, cpus, memory, walltime, gres, extra).
+    A blank max_tokens means "no limit".
+    """
+
+    parsed = []
+
+    for number, row in enumerate(rows, start=1):
+        row = [str(x).strip() for x in row] + [""] * (7 - len(row))
+        limit, partition, cpus, memory, walltime, gres, extra = row[:7]
+
+        try:
+            max_tokens = int(limit) if limit else None
+            cpu_count = int(cpus)
+        except ValueError as exc:
+            raise ValueError(
+                f"Row {number}: 'Up to tokens' and CPUs must be whole numbers"
+            ) from exc
+
+        parsed.append((max_tokens, partition, cpu_count, memory,
+                       walltime, gres, extra))
+
+    limits = [r[0] for r in parsed]
+    classes = tuple(
+        SizeClass(class_label(i, limits), r[0], r[2], r[3], r[4], r[5],
+                  r[6], r[1])
+        for i, r in enumerate(parsed)
+    )
+    validate_classes(classes)
+    return classes
+
+
+def save_classes(classes, path=None) -> None:
+    validate_classes(classes)
+    path = Path(path) if path else custom_classes_path()
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path.write_text(
+        json.dumps([asdict(c) for c in classes], indent=1),
+        encoding="utf-8",
+    )
 
 
 def custom_classes_path() -> Path:
+    import os
+
+    override = os.environ.get("PPIGFINDER_AF3_SIZE_CLASSES")
+
+    if override:
+        return Path(override)
+
     return Path.home() / ".ppigfinder" / "af3-size-classes.json"
 
 
@@ -71,14 +189,7 @@ def load_custom_classes(path=None):
     if not classes:
         raise ValueError(f"Size classes file {path} is empty")
 
-    limits = [c.max_tokens for c in classes]
-
-    if limits[-1] is not None or any(x is None for x in limits[:-1]) or \
-            limits[:-1] != sorted(limits[:-1]):
-        raise ValueError(
-            "Size classes must be in increasing max_tokens order and the "
-            "last one must have max_tokens null"
-        )
+    validate_classes(classes)
 
     return classes
 
@@ -148,6 +259,7 @@ def plan_by_size(jobs, classes, resources, runner, max_tasks):
             memory=item.memory,
             walltime=item.walltime,
             gres=item.gres,
+            partition=item.partition or resources.partition,
         )
 
         class_runner = runner
@@ -169,6 +281,68 @@ def plan_by_size(jobs, classes, resources, runner, max_tasks):
     return plans
 
 
+def plan_sorted(jobs, resources, runner, max_tasks):
+    """Smallest first, same resources for everyone (no table needed)."""
+
+    ordered = sorted(jobs, key=job_tokens)
+    per_part = max(1, resources.jobs_per_task) * max(1, max_tasks)
+
+    return [
+        PartPlan(
+            jobs=ordered[start:start + per_part],
+            resources=resources,
+            runner=runner,
+            label="sorted by size",
+        )
+        for start in range(0, len(ordered), per_part)
+    ] or [PartPlan(jobs=[], resources=resources, runner=runner,
+                   label="sorted by size")]
+
+
+def suggest_classes(jobs, count, defaults):
+    """Propose ``count`` classes from the tokens of the loaded predictions.
+
+    Limits are quantiles of the real size distribution, rounded up to a
+    multiple of 100 tokens. Every class starts with ``defaults`` (a
+    SizeClass whose resources are the user's form values) so the user only
+    adjusts what differs on their cluster.
+    """
+
+    sizes = sorted(job_tokens(j) for j in jobs)
+    count = max(1, int(count))
+
+    if not sizes or count == 1:
+        return (replace(defaults, label="all sizes", max_tokens=None),)
+
+    limits = []
+
+    for i in range(1, count):
+        value = sizes[min(len(sizes) - 1, (len(sizes) * i) // count)]
+        rounded = max(100, -(-value // 100) * 100)
+
+        if not limits or rounded > limits[-1]:
+            limits.append(rounded)
+
+    limits.append(None)
+
+    return tuple(
+        replace(defaults, label=class_label(i, limits), max_tokens=limit)
+        for i, limit in enumerate(limits)
+    )
+
+
+def size_summary(jobs) -> str:
+    sizes = sorted(job_tokens(j) for j in jobs)
+
+    if not sizes:
+        return "no predictions"
+
+    return (
+        f"{len(sizes)} predictions · tokens min {sizes[0]} · "
+        f"median {sizes[len(sizes) // 2]} · max {sizes[-1]}"
+    )
+
+
 def describe_plans(plans) -> str:
     lines = []
 
@@ -179,6 +353,7 @@ def describe_plans(plans) -> str:
             f"{index}. {plan.label}: {len(plan.jobs)} predictions "
             f"({min(sizes)}-{max(sizes)} tokens) · {r.cpus} CPUs · "
             f"{r.memory} · {r.walltime} · {r.gres}"
+            + (f" · partition {r.partition}" if r.partition else "")
         )
 
     return "\n".join(lines)

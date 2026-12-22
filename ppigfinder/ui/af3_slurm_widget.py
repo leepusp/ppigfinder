@@ -47,11 +47,12 @@ from ppigfinder.integrations.remote.af3_slurm_status import (
 )
 from ppigfinder.integrations.remote import af3_slurm_history as history
 from ppigfinder.integrations.remote.af3_slurm_classes import (
-    PRESETS as SIZE_CLASS_PRESETS,
     custom_classes_path,
     describe_plans,
     load_custom_classes,
     plan_by_size,
+    plan_sorted,
+    size_summary,
 )
 from ppigfinder.integrations.af3.job_adapter import (
     normalize_protein_jobs,
@@ -564,18 +565,33 @@ class AF3SlurmWidget(QWidget):
         self.size_classes.addItem(
             "Off - same resources for every prediction", "off")
         self.size_classes.addItem(
-            "davinci - by token size (af3 wrapper policy)", "davinci")
+            "Sort by size, smallest first (same resources)", "sort")
         self.size_classes.addItem(
-            "Custom file (~/.ppigfinder/af3-size-classes.json)", "custom")
+            "Size classes (own resources per size)", "table")
         self.size_classes.setToolTip(
-            "Sorts predictions from smallest to largest and gives each size "
-            "class its own CPUs, memory, walltime, GPU share and JAX memory "
-            "fraction, as separate submissions (smallest first). When on, the "
-            "CPUs, Memory, Walltime and GRES fields above are ignored. "
-            "'davinci' copies the cluster's af3 wrapper policy for complexes "
-            "and needs the Custom command backend running 'af3'."
+            "Off: keeps the loaded order. Sort by size: smallest predictions "
+            "(tokens, about one per residue) go first, with the resources "
+            "above. Size classes: also gives each size range its own CPUs, "
+            "memory, walltime, GPU and extra arguments (table, button on "
+            "the right); the CPUs, Memory, Walltime and GRES fields above "
+            "are then ignored."
         )
-        slurm.addRow("Group by size", self.size_classes)
+        self.edit_size_classes_button = QPushButton("Edit size classes...")
+        self.edit_size_classes_button.setToolTip(
+            "Define the size classes for your cluster: limit in tokens, "
+            "partition, CPUs, memory, walltime, GPU and extra arguments. "
+            "Presets are only starting points."
+        )
+        self.edit_size_classes_button.clicked.connect(
+            self.edit_size_classes
+        )
+        size_row = QHBoxLayout()
+        size_row.addWidget(self.size_classes, 1)
+        size_row.addWidget(self.edit_size_classes_button)
+        slurm.addRow("Group by size", size_row)
+        self.size_classes.currentIndexChanged.connect(
+            self._size_classes_changed
+        )
 
         quick_submit = QPushButton("Upload + Submit all")
         quick_submit.setToolTip(BUTTON_HELP["Upload + Submit all"])
@@ -1480,19 +1496,27 @@ class AF3SlurmWidget(QWidget):
 
             plans = None
 
-            if self.size_classes.currentData() != "off":
+            if self.size_classes.currentData() == "sort":
+                plans = plan_sorted(jobs, resources, runner, max_tasks)
+                parts = plans
+
+                if len(plans) == 1:
+                    # One submission: keep the normal single-run path, just
+                    # with the predictions already sorted.
+                    jobs = plans[0].jobs
+                    parts = [jobs]
+                    plans = None
+
+            elif self.size_classes.currentData() == "table":
                 classes = self._size_classes()
 
-                if any(c.extra_args for c in classes):
-                    first = (runner.custom_command or "").split()
-                    program = posixpath.basename(first[0]) if first else ""
-
-                    if runner.mode != "custom" or program != "af3":
-                        raise ValueError(
-                            "This size-class preset adds af3 wrapper "
-                            "options: use the Custom command backend "
-                            "running the 'af3' command, or choose Off."
-                        )
+                if any(c.extra_args for c in classes) \
+                        and runner.mode != "custom":
+                    raise ValueError(
+                        "Extra command arguments in the size classes are "
+                        "appended to the Custom command: choose the Custom "
+                        "command backend or clear that column."
+                    )
 
                 plans = plan_by_size(
                     jobs, classes, resources, runner, max_tasks
@@ -1522,8 +1546,14 @@ class AF3SlurmWidget(QWidget):
                     f"{part_name(name, len(parts), len(parts))}\n"
                     f"Partition: {resources.partition or 'default'}\n"
                     + (
-                        "Grouped by size, smallest first:\n"
-                        + describe_plans(plans) + "\n"
+                        (
+                            "Sorted by size, smallest first ("
+                            + size_summary(jobs) + "), same resources:\n"
+                            + describe_plans(plans) + "\n"
+                            if self.size_classes.currentData() == "sort"
+                            else "Grouped by size, smallest first:\n"
+                            + describe_plans(plans) + "\n"
+                        )
                         if plans is not None
                         else
                         f"CPUs: {resources.cpus}  Memory: {resources.memory}  "
@@ -1891,19 +1921,57 @@ class AF3SlurmWidget(QWidget):
 
     def _size_classes(self):
 
-        mode = self.size_classes.currentData()
+        classes = load_custom_classes()
 
-        if mode == "custom":
-            classes = load_custom_classes()
+        if not classes:
+            raise ValueError(
+                "Define the size classes first: click Edit size classes... "
+                f"(saved in {custom_classes_path()})"
+            )
 
-            if not classes:
-                raise ValueError(
-                    f"No size classes file at {custom_classes_path()}"
-                )
+        return classes
 
-            return classes
+    def edit_size_classes(self):
 
-        return SIZE_CLASS_PRESETS[mode]
+        from ppigfinder.ui.af3_size_classes_dialog import SizeClassesDialog
+
+        from ppigfinder.integrations.remote.af3_slurm_classes import SizeClass
+
+        try:
+            defaults = SizeClass(
+                "", None, self.fields["cpus"].value(),
+                self.value("memory") or "128G",
+                self.value("walltime") or "12:00:00",
+                self.value("gres") or "gpu:1",
+                "", self.partition.currentText().strip(),
+            )
+        except Exception:
+            defaults = None
+
+        dialog = SizeClassesDialog(
+            self, jobs=list(getattr(self, "jobs", []) or []),
+            defaults=defaults,
+        )
+        accepted = (
+            dialog.exec() if hasattr(dialog, "exec") else dialog.exec_()
+        )
+
+        return bool(accepted)
+
+    def _size_classes_changed(self, *_):
+
+        if self.size_classes.currentData() != "table":
+            return
+
+        try:
+            if load_custom_classes():
+                return
+        except ValueError:
+            pass
+
+        # First use: let the user define the classes right away.
+        if not self.edit_size_classes():
+            self.size_classes.setCurrentIndex(0)
 
     def _remember(self, record):
 
