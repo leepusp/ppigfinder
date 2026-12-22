@@ -23,6 +23,7 @@ The file `ppigfinder/legacy_v29_14.py` contains the current complete working int
 | `annotation/` | BLAST, HMMER, fallback search and domain annotation logic. |
 | `alphafold/` | AF3 JSON generation, job building, result parsing, metrics and classification. |
 | `hpc/` | SSH, transfer and scheduler abstractions for Slurm (PBS and LSF modules are empty placeholders). |
+| `integrations/remote/` | Remote AF3 orchestration over SSH/SFTP: bundle upload, submission, recovery, download, splitting of long lists, submission history (`~/.ppigfinder/af3-submissions.json`) and optional size classes (`~/.ppigfinder/af3-size-classes.json`). |
 | `infrastructure/` | Backend detection, caching, subprocess execution, logging and parallelism. |
 | `visualization/` | Layout and data preparation for genome maps, PAE, pLDDT and PPI visualization. |
 | `ui/` | Current Qt add-ons, widgets, dialogs and modular adapters. |

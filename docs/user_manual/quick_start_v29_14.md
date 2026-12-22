@@ -139,10 +139,11 @@ After generating the job list, export AF3-compatible JSON files for local, serve
 
 Use the AlphaFold export tools to generate JSON batches for AlphaFold 3 prediction. Depending on the target execution environment, jobs may be submitted manually to a compatible AlphaFold 3 Server or prepared for generic SSH/Slurm/HPC execution.
 
-For the HPC workflow, refer to:
-
-```text
-```
+For the HPC workflow, open **Submit AF3** and follow the
+[execution guide](hpc_submission.md). Long lists are split into several
+Slurm submissions automatically, job IDs are remembered so monitoring can
+resume after closing the program, and **Group by size** optionally gives
+larger predictions more resources.
 
 ## Notes for documentation maintenance
 

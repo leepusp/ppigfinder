@@ -17,6 +17,7 @@
 | Boltz-2 / FoldCP | `structure_prediction/*_input_writer.py` | Input scaffolding; job-runner code contains TODOs |
 | SSH/SFTP | `integrations/remote/` | Optional, checksum-verified transfers with strict host-key checks. GUI round-trip has been tested on one host. |
 | Slurm operations | `hpc/slurm.py`, `hpc/cli.py` | Resource discovery, script validation, submission, status, log paths and cancellation on a Slurm host. Command handling is covered by offline tests. |
+| AF3 Slurm panel (GUI) | `ui/af3_slurm_widget.py`, `integrations/remote/af3_slurm_remote.py`, `af3_slurm_split.py`, `af3_slurm_status.py`, `af3_slurm_history.py`, `af3_slurm_classes.py`, `ui/af3_size_classes_dialog.py` | Single-archive upload, automatic split of long lists into several arrays, submission history with ID recovery, status summary and auto-refresh, optional grouping by token size with per-class resources. Offline Qt tests; a 4,302-prediction split was accepted by a real cluster. Group by size and reference resources are not yet proven on a full real run. |
 | Local installation | `scripts/install_ppigfinder.py` | Graphical setup assistant and terminal installer. Installation and desktop launch verified on Windows. |
 | Cross-platform packaging | `pyproject.toml`, `main.py`, PyQt launcher | Source install is documented; fresh OS install matrix needs verification |
 
