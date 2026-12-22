@@ -109,10 +109,16 @@ class WrappingToolbar(QWidget):
         self._reserve_height()
 
     def event(self, event):
-        result = super().event(event)
-        if hasattr(self, "flow") and event.type() == getattr(QEvent, "Type", QEvent).LayoutRequest:
-            self._reserve_height()
-        return result
+        try:
+            result = super().event(event)
+            if hasattr(self, "flow") and event.type() == getattr(QEvent, "Type", QEvent).LayoutRequest:
+                self._reserve_height()
+            return result
+        except RuntimeError:
+            # A late event can reach the toolbar after Qt already deleted its
+            # C++ object (window closing). PyQt would abort the whole program
+            # on an exception inside an event handler, so ignore it.
+            return False
 
 
 def wrap_toolbar(row, groups=None):

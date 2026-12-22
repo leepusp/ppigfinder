@@ -180,13 +180,13 @@ def test_download_continues_after_one_part_fails(app, widget, monkeypatch, tmp_p
     assert "Downloaded 1 of 2" in widget.operation_status.text()
 
 
-def test_auto_refresh_only_when_idle_and_ids_present(widget):
+def test_auto_refresh_only_when_idle_and_ids_present(app, widget):
     widget.fields["job_id"].setText("501,502")
     widget.controller.array_status.return_value = {"queue": [], "accounting": []}
     widget._auto_refresh_tick()
-    widget.worker.wait(5000) if widget.worker else None
+    wait(app, widget)                       # let the worker and its callback finish
+    assert widget.controller.array_status.call_count == 2
     widget.fields["job_id"].clear()
-    widget.worker = None
-    calls = widget.controller.array_status.call_count
-    widget._auto_refresh_tick()                      # no ids: nothing to do
-    assert widget.controller.array_status.call_count == calls
+    widget._auto_refresh_tick()             # no ids: nothing to do
+    assert not widget.busy
+    assert widget.controller.array_status.call_count == 2
