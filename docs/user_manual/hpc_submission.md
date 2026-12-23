@@ -155,9 +155,27 @@ their job IDs once in Monitor. The history is not shared between
 computers.
 
 **Re-running failed predictions.** An output folder that already exists is
-not overwritten (`OUTPUT_EXISTS_OR_UNAVAILABLE`), so a failed prediction
-cannot be resubmitted in the same experiment. Export the failed ones as a
-new experiment.
+not overwritten (`OUTPUT_EXISTS_OR_UNAVAILABLE`), so a failed prediction is
+never resubmitted inside the same experiment. Instead, click **Refresh array
+status** and then **Load failed predictions** in Monitor: the predictions of
+every failed task of the listed job IDs go back to the Submit jobs tab, where
+you can change the resources or Group by size and submit them as a new
+experiment. It reads the local copy of the submission
+(`~/.ppigfinder/af3-bundles/`) and sends nothing. If a task held several
+predictions (Predictions per task above 1), all of its predictions are
+loaded, including ones that had finished.
+
+**Retries when the GPU memory is busy (optional).** On a GPU that is shared
+(for example Slurm `shard`, which splits compute but not memory), another
+process may hold the memory and a prediction fails at once with
+`RESOURCE_EXHAUSTED` or "out of memory". **Retries if GPU memory is busy**
+(default 3, 0 turns it off) makes the task wait **Wait between retries**
+seconds (default 120, plus a few seconds at random) and try the same
+prediction again, after removing its partial output. Only failures whose log
+shows a GPU memory message are retried; any other error fails as before. The
+waiting time counts against the walltime, and the log shows
+`AF3_JOB_RETRY=...`. Not tested on a real cluster yet: run a small pilot
+first.
 
 ### Group by size (optional)
 

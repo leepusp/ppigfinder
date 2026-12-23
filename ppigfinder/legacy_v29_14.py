@@ -3911,6 +3911,9 @@ the "Submit AF3" button. Four tabs, left to right:
                   • "Download all parts" copies the results and logs of
                     every part into one new folder each.
                   • "Cancel array" cancels all listed jobs.
+                  • "Load failed predictions" (after Refresh array
+                    status) puts the predictions of failed tasks back
+                    in Submit jobs, to send them as a new experiment.
                   • "Recover experiment" does the same for one bundle
                     opened with "Open existing bundle" (Submit jobs tab).
   4. Results      "Download results and logs" copies one experiment to a

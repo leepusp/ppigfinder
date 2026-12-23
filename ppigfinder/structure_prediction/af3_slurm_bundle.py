@@ -44,6 +44,11 @@ class AF3SlurmConfig:
 
     activation_script: str = ""
 
+    # When a prediction fails because the GPU memory is taken by another
+    # process, wait and try again (0 = never retry).
+    gpu_retries: int = 0
+    gpu_retry_wait: int = 120
+
 
 @dataclass(frozen=True)
 class AF3SlurmBundle:
@@ -60,6 +65,15 @@ def _validate_resources(config: AF3SlurmConfig) -> None:
 
         if type(value) is not int or value < 1:
             raise ValueError(f"{name} must be a positive integer")
+
+    if type(config.gpu_retries) is not int or not 0 <= config.gpu_retries <= 50:
+        raise ValueError("gpu_retries must be an integer from 0 to 50")
+
+    if (
+        type(config.gpu_retry_wait) is not int
+        or not 5 <= config.gpu_retry_wait <= 3600
+    ):
+        raise ValueError("gpu_retry_wait must be 5 to 3600 seconds")
 
     if not re.fullmatch(
         r"[1-9][0-9]*[KMGTP]?",
@@ -191,6 +205,53 @@ def _checksums(root: Path) -> None:
     )
 
 
+_GPU_BUSY = "RESOURCE_EXHAUSTED|out of memory|CUDA_ERROR_OUT_OF_MEMORY"
+
+
+def _run_lines(job_id, command, result_dir, resources):
+    """Shell lines that run one prediction and, optionally, retry it.
+
+    A retry happens only when the output folder of that prediction holds a
+    GPU out-of-memory message, so other failures still fail at once. The
+    partial output of the failed attempt is removed before trying again.
+    """
+
+    if resources.gpu_retries == 0:
+        return [
+            "    if " + command + "; then",
+            f"        echo 'AF3_JOB_PASS={job_id}'",
+            "    else",
+            "        rc=$?",
+            f'        echo "AF3_JOB_FAIL={job_id} rc=$rc" >&2',
+            "        failed=1",
+            "    fi",
+        ]
+
+    return [
+        "    attempt=0",
+        "    while true; do",
+        "        " + command + " && rc=0 || rc=$?",
+        "        if (( rc == 0 )); then",
+        f"            echo 'AF3_JOB_PASS={job_id}'",
+        "            break",
+        "        fi",
+        f"        if (( attempt < {resources.gpu_retries} )) && "
+        f"grep -rqiE '{_GPU_BUSY}' -- {result_dir} 2>/dev/null; then",
+        "            attempt=$((attempt + 1))",
+        f"            wait_s=$(( {resources.gpu_retry_wait} + RANDOM % 30 ))",
+        f'            echo "AF3_JOB_RETRY={job_id} attempt=$attempt '
+        f'wait=${{wait_s}}s (GPU memory busy)" >&2',
+        f"            find {result_dir} -mindepth 1 -delete",
+        '            sleep "$wait_s"',
+        "            continue",
+        "        fi",
+        f'        echo "AF3_JOB_FAIL={job_id} rc=$rc" >&2',
+        "        failed=1",
+        "        break",
+        "    done",
+    ]
+
+
 def write_af3_slurm_bundle(
     jobs: Iterable[dict],
     local_root: str | Path,
@@ -279,13 +340,12 @@ def write_af3_slurm_bundle(
                 "if mkdir -- " + shlex.quote(
                     str(remote / result_rel)
                 ) + "; then",
-                "    if " + shlex.join(argv) + "; then",
-                f"        echo 'AF3_JOB_PASS={job_id}'",
-                "    else",
-                "        rc=$?",
-                f'        echo "AF3_JOB_FAIL={job_id} rc=$rc" >&2',
-                "        failed=1",
-                "    fi",
+            ] + _run_lines(
+                job_id,
+                shlex.join(argv),
+                shlex.quote(str(remote / result_rel)),
+                resources,
+            ) + [
                 "else",
                 f"    echo 'OUTPUT_EXISTS_OR_UNAVAILABLE={job_id}' >&2",
                 "    failed=1",

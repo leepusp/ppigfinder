@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- AF3 server panel, failed predictions: Monitor has a new "Load failed predictions" button that puts the predictions of failed Slurm tasks (from the last Refresh array status and the local bundle) back in Submit jobs, so they can be sent as a new experiment with other resources.
+- AF3 server panel, GPU memory busy: new optional "Retries if GPU memory is busy" (default 3, 0 = off) and "Wait between retries" (default 120 s). When a prediction fails with RESOURCE_EXHAUSTED / out of memory in its log, the task waits, clears the partial output and tries again; other failures are not retried. Not yet validated on a real cluster.
+
 - Fixed an intermittent abort ("wrapped C/C++ object of type WrappingToolbar has been deleted"): a late event reaching an already deleted toolbar now returns quietly instead of crashing the program.
 - Minimal example (docs/tutorials/minimal_example.md, linked from the README): homodimer and 5-neighbor job lists for one ORF of X. citri 306 (AE008923.1), with expected job tables.
 - Saving a project now also stores the AF3 submissions of that project (Slurm job IDs, folders on the cluster, order of the list; no passwords). Opening the project, even on another computer, puts them back in Monitor > Previous submissions and fills the job IDs; nothing is contacted until you connect and refresh.

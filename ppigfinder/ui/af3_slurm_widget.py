@@ -47,6 +47,7 @@ from ppigfinder.integrations.remote.af3_slurm_status import (
 )
 from ppigfinder.integrations.remote import af3_slurm_history as history
 from ppigfinder.integrations.remote import af3_job_order
+from ppigfinder.integrations.remote import af3_slurm_retry as af3_retry
 from ppigfinder.integrations.remote.af3_slurm_classes import (
     custom_classes_path,
     describe_plans,
@@ -95,6 +96,7 @@ BUTTON_HELP = {
     "Recover IDs from server": "Asks the server for the job ID of each part of the selected submission. Use it if the local history lacks them.",
     "Download all parts": "Downloads the results and logs of every part of the selected submission, each into its own new folder.",
     "Recover experiment": "After opening an existing bundle: finds it on the server and recovers its Slurm job ID, if it was submitted.",
+    "Load failed predictions": "Puts the predictions of tasks that failed back in Submit jobs, to send them again as a new experiment (after Refresh array status). Uses the local copy of the submission; nothing is sent.",
     "Refresh array status": "Updates the table with the state of each task. Accepts several comma-separated job IDs, one per submission.",
     "Cancel array": "Cancels every Slurm job listed in the job ID field. Finished tasks keep their results.",
     "Download results and logs": "Copies the results and log files of the experiment from the server to a local folder.",
@@ -564,6 +566,19 @@ class AF3SlurmWidget(QWidget):
             DEFAULT_MAX_ARRAY_TASKS, 100000
         )
 
+        retries = QSpinBox()
+        retries.setRange(0, 50)
+        retries.setValue(3)
+        self.fields["gpu_retries"] = retries
+        slurm.addRow("Retries if GPU memory is busy", retries)
+
+        retry_wait = QSpinBox()
+        retry_wait.setRange(5, 3600)
+        retry_wait.setValue(120)
+        retry_wait.setSuffix(" s")
+        self.fields["gpu_retry_wait"] = retry_wait
+        slurm.addRow("Wait between retries", retry_wait)
+
         self.size_classes = QComboBox()
         self.size_classes.addItem(
             "Off - same resources for every prediction", "off")
@@ -667,6 +682,7 @@ class AF3SlurmWidget(QWidget):
             ("Recover IDs from server", self.recover_group_ids),
             ("Refresh array status", self.refresh_status),
             ("Cancel array", self.cancel_array),
+            ("Load failed predictions", self.load_failed_predictions),
             ("Download all parts", self.download_all_parts),
             ("Recover experiment", self.recover_experiment),
         ])
@@ -808,6 +824,13 @@ class AF3SlurmWidget(QWidget):
             "1001 on davinci). When your jobs need more tasks they are split "
             "into several submissions of at most this many tasks."
         ),
+        "gpu_retries": (
+            "If a prediction fails because the GPU memory is taken by another "
+            "process (RESOURCE_EXHAUSTED or out of memory in its log), wait and "
+            "try again this many times. 0 turns it off. Other failures are not "
+            "retried. The waiting time counts against the walltime."
+        ),
+        "gpu_retry_wait": "Seconds to wait before each retry (a few seconds are added at random).",
         "experiment": "Name of this experiment; it becomes a folder on the cluster.",
     }
 
@@ -1429,6 +1452,8 @@ class AF3SlurmWidget(QWidget):
             jobs_per_task=self.fields["jobs_per_task"].value(),
             max_concurrent=self.fields["max_concurrent"].value(),
             activation_script=self.value("activation"),
+            gpu_retries=self.fields["gpu_retries"].value(),
+            gpu_retry_wait=self.fields["gpu_retry_wait"].value(),
         )
 
     def prepare_and_submit(self):
@@ -1904,9 +1929,79 @@ class AF3SlurmWidget(QWidget):
             self.show_status,
         )
 
+    def load_failed_predictions(self):
+        """Put the predictions of failed tasks back in the Submit jobs list.
+
+        Uses the last status shown and the local bundles; it contacts
+        nothing. The failed predictions go in a new experiment, so the
+        output folders of the failed attempt do not block them.
+        """
+
+        rows = getattr(self, "_last_status_rows", None)
+
+        if not rows:
+            self.fail("Click Refresh array status first.")
+            return
+
+        try:
+            ids = parse_job_ids(self.value("job_id"))
+        except ValueError as exc:
+            self.fail(str(exc))
+            return
+
+        host, user = self._identity()
+        records = {
+            str(item.get("job_id")): item
+            for item in history.load_records(
+                host=host or None, user=user or None
+            )
+        }
+
+        payloads = []
+        missing = []
+        tasks_total = 0
+
+        for job_id in ids:
+            tasks = af3_retry.failed_tasks(rows, job_id)
+            tasks_total += len(tasks)
+
+            if not tasks:
+                continue
+
+            bundle = (records.get(str(job_id)) or {}).get("local_bundle", "")
+
+            try:
+                payloads.extend(af3_retry.load_failed_jobs(bundle, tasks))
+            except (OSError, ValueError, KeyError, TypeError):
+                missing.append(str(job_id))
+
+        if missing:
+            self.report(
+                "FAILED_PREDICTIONS_NOT_LOADED_FOR=" + ",".join(missing)
+                + " (local bundle not found on this computer)"
+            )
+
+        if not payloads:
+            self.fail(
+                "No failed predictions to load."
+                if not missing else
+                "The local bundle of the failed tasks was not found on "
+                "this computer, so their predictions cannot be loaded."
+            )
+            return
+
+        self.set_jobs(payloads)
+        self.workflow_tabs.setCurrentIndex(1)
+        self.report(
+            f"FAILED_PREDICTIONS_LOADED={len(payloads)} from "
+            f"{tasks_total} failed task(s). Check the resources (and Group "
+            "by size) and submit as a new experiment."
+        )
+
     def show_status(self, result):
 
         rows = status_rows(result)
+        self._last_status_rows = rows
         self.status_table.setRowCount(len(rows))
 
         for index, row in enumerate(rows):
@@ -2556,6 +2651,8 @@ class AF3SlurmWidget(QWidget):
         "jobs_per_task",
         "max_concurrent",
         "seeds",
+        "gpu_retries",
+        "gpu_retry_wait",
     )
 
     def project_state(self):
