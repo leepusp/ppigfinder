@@ -42,7 +42,80 @@ def status_rows(status):
         else:
             row["outcome"] = "Not successful"
 
-    return list(rows.values())
+    return _drop_covered_ranges(list(rows.values()))
+
+
+def _expand(job_id):
+    """("96568_[2-4,7%1]") -> ("96568", [2, 3, 4, 7]); None if not a range."""
+    match = _RANGE.search(str(job_id))
+
+    if not match:
+        return None
+
+    tasks = []
+
+    for part in match.group(1).split(","):
+        part = part.strip()
+
+        if "-" in part:
+            low, _, high = part.partition("-")
+
+            try:
+                tasks.extend(range(int(low), int(high) + 1))
+            except ValueError:
+                return None
+
+        elif part.isdigit():
+            tasks.append(int(part))
+
+    base = str(job_id)[:match.start()]
+    return base, tasks
+
+
+def _compact(tasks):
+    runs = []
+
+    for task in sorted(tasks):
+        if runs and task == runs[-1][1] + 1:
+            runs[-1][1] = task
+        else:
+            runs.append([task, task])
+
+    return ",".join(str(a) if a == b else f"{a}-{b}" for a, b in runs)
+
+
+def _drop_covered_ranges(rows):
+    """Slurm lists pending tasks both as a range (squeue) and one by one
+    (sacct); count each task once."""
+    single = {}
+
+    for row in rows:
+        match = re.fullmatch(r"(.+)_(\d+)", str(row["job_id"]))
+
+        if match:
+            single.setdefault(match.group(1), set()).add(int(match.group(2)))
+
+    kept = []
+
+    for row in rows:
+        expanded = _expand(row["job_id"])
+
+        if expanded is None:
+            kept.append(row)
+            continue
+
+        base, tasks = expanded
+        left = [t for t in tasks if t not in single.get(base, set())]
+
+        if not left:
+            continue
+
+        if len(left) != len(tasks):
+            row = dict(row, job_id=f"{base}_[{_compact(left)}]")
+
+        kept.append(row)
+
+    return kept
 
 
 _RANGE = re.compile(r"_\[([0-9,\-\s]+)(?:%\d+)?\]$")
