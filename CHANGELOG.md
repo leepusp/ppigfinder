@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Monitor tab: the status table is taller and colored by state (waiting amber, running blue, completed green, not successful red), a "Show" menu filters it (all, waiting and running, running, waiting, completed, not successful) for large arrays, and the raw Slurm JSON is no longer written to the log after every refresh; tick "Show raw Slurm output in the log" to get it back. The log is shorter and the table takes the room.
+- Monitor tab: the status table is taller (plain text, no colors), a "Show" menu filters it (all, waiting and running, running, waiting, completed, not successful) for large arrays, and the raw Slurm JSON is no longer written to the log after every refresh; tick "Show raw Slurm output in the log" to get it back. The log is much shorter and the table takes the room.
 - Monitor: pending array tasks were counted twice (Slurm reports them as a range from squeue and one by one from sacct), so a 20-task array showed "38 tasks". Each task is now counted once.
 - AF3 server panel, failed predictions: Monitor has a new "Load failed predictions" button that puts the predictions of failed Slurm tasks (from the last Refresh array status and the local bundle) back in Submit jobs, so they can be sent as a new experiment with other resources.
 - AF3 server panel, GPU memory busy: new optional "Retries if GPU memory is busy" (default 3, 0 = off) and "Wait between retries" (default 120 s). When a prediction fails with RESOURCE_EXHAUSTED / out of memory in its log, the task waits, clears the partial output and tries again; other failures are not retried. Not yet validated on a real cluster.

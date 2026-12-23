@@ -340,14 +340,12 @@ def _status():
     return {"queue": [{"job_id": "7_3", "state": "RUNNING", "reason": "gn03"}], "accounting": acc}
 
 
-def test_monitor_table_colors_filter_and_quiet_log(app, widget):
+def test_monitor_table_filter_and_quiet_log(app, widget):
     widget.show_status(_status())
     table = widget.status_table
     assert table.rowCount() == 4
-    assert table.item(0, 1).foreground().color().name() == "#1b5e20"   # completed
-    assert table.item(1, 1).foreground().color().name() == "#b3261e"   # failed
-    assert table.item(2, 1).foreground().color().name() == "#0b57d0"   # running
-    assert table.item(3, 1).foreground().color().name() == "#a15c00"   # pending
+    assert [table.item(i, 1).text() for i in range(4)] == [
+        "COMPLETED", "FAILED", "RUNNING", "PENDING"]
     assert "STATUS_REFRESHED" in widget.log.toPlainText()
     assert '"accounting"' not in widget.log.toPlainText()               # raw JSON off by default
 

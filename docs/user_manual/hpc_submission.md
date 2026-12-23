@@ -156,8 +156,8 @@ computers.
 
 **Reading the status table.** After **Refresh array status** the line above
 the table counts every task (completed, running, pending, not successful) and
-the table colors each task by state: waiting in amber, running in blue,
-completed in green, not successful in red. With thousands of tasks use the
+the table lists one row per task with its state, exit code, elapsed time and
+outcome. With thousands of tasks use the
 **Show** menu to list only some of them (for example, Not successful); the
 summary line always counts all tasks. The full scheduler answer is written to
 the log only if **Show raw Slurm output in the log** is ticked.

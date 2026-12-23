@@ -3911,8 +3911,8 @@ the "Submit AF3" button. Four tabs, left to right:
                   • "Download all parts" copies the results and logs of
                     every part into one new folder each.
                   • "Cancel array" cancels all listed jobs.
-                  • The table colors tasks by state; "Show" lists only
-                    waiting, running, completed or failed ones.
+                  • "Show" lists only waiting, running, completed or
+                    failed tasks of the table.
                   • "Load failed predictions" (after Refresh array
                     status) puts the predictions of failed tasks back
                     in Submit jobs, to send them as a new experiment.

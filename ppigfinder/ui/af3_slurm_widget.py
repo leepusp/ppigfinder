@@ -12,7 +12,6 @@ import posixpath
 
 try:
     from PyQt6.QtCore import QThread, QTimer, pyqtSignal
-    from PyQt6.QtGui import QBrush, QColor
     from PyQt6.QtWidgets import (
         QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
         QFormLayout, QGroupBox, QScrollArea,
@@ -23,7 +22,6 @@ try:
     )
 except ImportError:
     from PyQt5.QtCore import QThread, QTimer, pyqtSignal
-    from PyQt5.QtGui import QBrush, QColor
     from PyQt5.QtWidgets import (
         QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
         QFormLayout, QGroupBox, QScrollArea,
@@ -726,7 +724,7 @@ class AF3SlurmWidget(QWidget):
         )
         self.status_table.setEditTriggers(no_edit.NoEditTriggers)
         self.status_table.horizontalHeader().setStretchLastSection(True)
-        self.status_table.setMinimumHeight(360)
+        self.status_table.setMinimumHeight(420)
         self.status_summary = QLabel("No status loaded yet.")
 
         # Large arrays: show only the tasks you care about.
@@ -762,8 +760,8 @@ class AF3SlurmWidget(QWidget):
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
-        self.log.setMinimumHeight(90)
-        self.log.setMaximumHeight(150)
+        self.log.setMinimumHeight(56)
+        self.log.setMaximumHeight(84)
         self.log.setMaximumBlockCount(2000)
         self._history_groups = []
         self.refresh_history()
@@ -2030,13 +2028,6 @@ class AF3SlurmWidget(QWidget):
             "by size) and submit as a new experiment."
         )
 
-    _STATE_COLORS = {
-        "pending": "#a15c00",
-        "running": "#0b57d0",
-        "completed": "#1b5e20",
-        "failed": "#b3261e",
-    }
-
     @staticmethod
     def _state_kind(row):
         state = row.get("state", "")
@@ -2074,17 +2065,12 @@ class AF3SlurmWidget(QWidget):
         self.status_table.setRowCount(len(rows))
 
         for index, row in enumerate(rows):
-            color = self._STATE_COLORS.get(self._state_kind(row))
-
             for column, key in enumerate(
                 ("job_id", "state", "exit_code", "elapsed", "outcome")
             ):
-                item = QTableWidgetItem(row[key])
-
-                if color and key in ("state", "outcome"):
-                    item.setForeground(QBrush(QColor(color)))
-
-                self.status_table.setItem(index, column, item)
+                self.status_table.setItem(
+                    index, column, QTableWidgetItem(row[key])
+                )
 
         self.status_table.resizeColumnsToContents()
         self.status_summary.setText(summary_text(rows))
