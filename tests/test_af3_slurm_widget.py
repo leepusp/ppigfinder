@@ -328,3 +328,42 @@ def test_transfer_only_cancellation_preserves_local_state(widget, monkeypatch):
     assert widget.receipt is None
     controller.upload_bundle.assert_not_called()
     controller.submit.assert_not_called()
+
+
+def _status():
+    acc = [
+        {"job_id": "7_1", "state": "COMPLETED", "exit_code": "0:0", "elapsed": "00:30:00"},
+        {"job_id": "7_2", "state": "FAILED", "exit_code": "1:0", "elapsed": "00:00:15"},
+        {"job_id": "7_3", "state": "RUNNING", "exit_code": "0:0", "elapsed": "00:05:00"},
+        {"job_id": "7_4", "state": "PENDING", "exit_code": "", "elapsed": ""},
+    ]
+    return {"queue": [{"job_id": "7_3", "state": "RUNNING", "reason": "gn03"}], "accounting": acc}
+
+
+def test_monitor_table_colors_filter_and_quiet_log(app, widget):
+    widget.show_status(_status())
+    table = widget.status_table
+    assert table.rowCount() == 4
+    assert table.item(0, 1).foreground().color().name() == "#1b5e20"   # completed
+    assert table.item(1, 1).foreground().color().name() == "#b3261e"   # failed
+    assert table.item(2, 1).foreground().color().name() == "#0b57d0"   # running
+    assert table.item(3, 1).foreground().color().name() == "#a15c00"   # pending
+    assert "STATUS_REFRESHED" in widget.log.toPlainText()
+    assert '"accounting"' not in widget.log.toPlainText()               # raw JSON off by default
+
+    def visible():
+        return [not table.isRowHidden(i) for i in range(4)]
+
+    widget.status_filter.setCurrentIndex(widget.status_filter.findData("failed"))
+    assert visible() == [False, True, False, False]
+    widget.status_filter.setCurrentIndex(widget.status_filter.findData("active"))
+    assert visible() == [False, False, True, True]
+    widget.status_filter.setCurrentIndex(widget.status_filter.findData("all"))
+    assert all(visible())
+    assert "4 tasks" in widget.status_summary.text()                    # summary ignores the filter
+
+
+def test_monitor_raw_output_can_be_turned_on(app, widget):
+    widget.raw_output.setChecked(True)
+    widget.show_status(_status())
+    assert '"accounting"' in widget.log.toPlainText()

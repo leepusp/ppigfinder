@@ -154,6 +154,14 @@ Saving the project (File > Save Project or Save Project As) also stores the subm
 their job IDs once in Monitor. The history is not shared between
 computers.
 
+**Reading the status table.** After **Refresh array status** the line above
+the table counts every task (completed, running, pending, not successful) and
+the table colors each task by state: waiting in amber, running in blue,
+completed in green, not successful in red. With thousands of tasks use the
+**Show** menu to list only some of them (for example, Not successful); the
+summary line always counts all tasks. The full scheduler answer is written to
+the log only if **Show raw Slurm output in the log** is ticked.
+
 **Re-running failed predictions.** An output folder that already exists is
 not overwritten (`OUTPUT_EXISTS_OR_UNAVAILABLE`), so a failed prediction is
 never resubmitted inside the same experiment. Instead, click **Refresh array

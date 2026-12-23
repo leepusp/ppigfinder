@@ -12,6 +12,7 @@ import posixpath
 
 try:
     from PyQt6.QtCore import QThread, QTimer, pyqtSignal
+    from PyQt6.QtGui import QBrush, QColor
     from PyQt6.QtWidgets import (
         QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
         QFormLayout, QGroupBox, QScrollArea,
@@ -22,6 +23,7 @@ try:
     )
 except ImportError:
     from PyQt5.QtCore import QThread, QTimer, pyqtSignal
+    from PyQt5.QtGui import QBrush, QColor
     from PyQt5.QtWidgets import (
         QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
         QFormLayout, QGroupBox, QScrollArea,
@@ -724,19 +726,49 @@ class AF3SlurmWidget(QWidget):
         )
         self.status_table.setEditTriggers(no_edit.NoEditTriggers)
         self.status_table.horizontalHeader().setStretchLastSection(True)
-        self.status_table.setMinimumHeight(140)
+        self.status_table.setMinimumHeight(360)
         self.status_summary = QLabel("No status loaded yet.")
-        monitor_layout.addWidget(self.status_summary)
-        monitor_layout.addWidget(self.status_table, 1)
+
+        # Large arrays: show only the tasks you care about.
+        self.status_filter = QComboBox()
+        for label, key in (
+            ("All tasks", "all"),
+            ("Waiting and running", "active"),
+            ("Running", "running"),
+            ("Waiting (pending)", "pending"),
+            ("Completed", "completed"),
+            ("Not successful", "failed"),
+        ):
+            self.status_filter.addItem(label, key)
+        self.status_filter.setToolTip(
+            "Show only some of the tasks in the table. The summary line "
+            "above always counts all tasks."
+        )
+        self.status_filter.currentIndexChanged.connect(self._apply_status_filter)
+
+        self.raw_output = QCheckBox("Show raw Slurm output in the log")
+        self.raw_output.setToolTip(
+            "Writes the full scheduler answer (JSON) to the log after each "
+            "refresh. Off by default: the table already shows it."
+        )
+
+        summary_row = QHBoxLayout()
+        summary_row.addWidget(self.status_summary, 1)
+        summary_row.addWidget(QLabel("Show"))
+        summary_row.addWidget(self.status_filter)
+        monitor_layout.addLayout(summary_row)
+        monitor_layout.addWidget(self.status_table, 3)
+        monitor_layout.addWidget(self.raw_output)
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
-        self.log.setMinimumHeight(130)
+        self.log.setMinimumHeight(90)
+        self.log.setMaximumHeight(150)
         self.log.setMaximumBlockCount(2000)
         self._history_groups = []
         self.refresh_history()
 
-        monitor_layout.addWidget(self.log, 1)
+        monitor_layout.addWidget(self.log)
         connect_layout.addStretch()
         results_layout.addStretch()
 
@@ -1998,6 +2030,43 @@ class AF3SlurmWidget(QWidget):
             "by size) and submit as a new experiment."
         )
 
+    _STATE_COLORS = {
+        "pending": "#a15c00",
+        "running": "#0b57d0",
+        "completed": "#1b5e20",
+        "failed": "#b3261e",
+    }
+
+    @staticmethod
+    def _state_kind(row):
+        state = row.get("state", "")
+
+        if state == "PENDING":
+            return "pending"
+
+        if row.get("outcome") == "In progress":
+            return "running"
+
+        if row.get("outcome") == "Success":
+            return "completed"
+
+        return "failed"
+
+    def _apply_status_filter(self, *_):
+        """Hide the table rows that the "Show" menu leaves out."""
+
+        wanted = self.status_filter.currentData()
+        rows = getattr(self, "_last_status_rows", None) or []
+
+        for index, row in enumerate(rows):
+            kind = self._state_kind(row)
+            visible = (
+                wanted in (None, "all")
+                or wanted == kind
+                or (wanted == "active" and kind in ("pending", "running"))
+            )
+            self.status_table.setRowHidden(index, not visible)
+
     def show_status(self, result):
 
         rows = status_rows(result)
@@ -2005,18 +2074,26 @@ class AF3SlurmWidget(QWidget):
         self.status_table.setRowCount(len(rows))
 
         for index, row in enumerate(rows):
+            color = self._STATE_COLORS.get(self._state_kind(row))
+
             for column, key in enumerate(
                 ("job_id", "state", "exit_code", "elapsed", "outcome")
             ):
-                self.status_table.setItem(
-                    index, column, QTableWidgetItem(row[key])
-                )
+                item = QTableWidgetItem(row[key])
+
+                if color and key in ("state", "outcome"):
+                    item.setForeground(QBrush(QColor(color)))
+
+                self.status_table.setItem(index, column, item)
 
         self.status_table.resizeColumnsToContents()
         self.status_summary.setText(summary_text(rows))
+        self._apply_status_filter()
 
-        # Raw scheduler output stays in the log for troubleshooting.
-        self.report(json.dumps(result, indent=2))
+        if self.raw_output.isChecked():
+            self.report(json.dumps(result, indent=2))
+        else:
+            self.report("STATUS_REFRESHED: " + summary_text(rows))
 
     # ── History of submissions (survives closing the program) ──────
 
