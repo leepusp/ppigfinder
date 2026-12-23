@@ -1,8 +1,8 @@
 """Pick a small pilot set of the smallest predictions from AF3 bundles.
 
 Reads inputs/job_*.json of every bundle folder under --root, keeps the ones
-with at most --max-tokens residues (all chains counted) and writes COUNT of
-them, spread evenly over that size range, to one JSON file that
+with at most --max-tokens residues (all chains counted; default no limit)
+and writes COUNT of the smallest ones, spread evenly over that size range, to one JSON file that
 "Load JSON file(s) from disk" in the Submit jobs tab can open.
 Nothing is sent anywhere.
 """
@@ -31,7 +31,7 @@ def read_jobs(root):
 
 def pick(jobs, count, max_tokens):
     small = sorted(
-        (j for j in jobs if job_tokens(j) <= max_tokens),
+        (j for j in jobs if max_tokens is None or job_tokens(j) <= max_tokens),
         key=lambda j: (job_tokens(j), j.get("name", "")),
     )
 
@@ -46,7 +46,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True)
     parser.add_argument("--count", type=int, default=20)
-    parser.add_argument("--max-tokens", type=int, default=700)
+    parser.add_argument("--max-tokens", type=int, default=None,
+                        help="optional upper limit; default: no limit")
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
 
@@ -57,7 +58,7 @@ def main(argv=None):
     chosen = pick(jobs, args.count, args.max_tokens)
 
     if not chosen:
-        print(f"No prediction with at most {args.max_tokens} tokens among {len(jobs)} read.")
+        print(f"No prediction found ({len(jobs)} read, limit {args.max_tokens}).")
         return 1
 
     Path(args.out).write_text(json.dumps(chosen, indent=1), encoding="utf-8")

@@ -38,3 +38,10 @@ def test_fewer_than_count_takes_all_and_none_fails(tmp_path):
     assert tool.main(["--root", str(root), "--count", "10", "--out", str(out)]) == 0
     assert len(json.loads(out.read_text())) == 2
     assert tool.main(["--root", str(root), "--max-tokens", "10", "--out", str(out)]) == 1
+
+
+def test_no_limit_by_default_takes_the_smallest(tmp_path):
+    root = make(tmp_path, [(600, 600), (700, 700), (800, 800)])
+    out = tmp_path / "p.json"
+    assert tool.main(["--root", str(root), "--count", "2", "--out", str(out)]) == 0
+    assert [tool.job_tokens(j) for j in json.loads(out.read_text())] == [1200, 1600]
